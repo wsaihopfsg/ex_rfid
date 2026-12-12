@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pepperl+Fuchs GUBW3.D.CP.IUH1-F720-V1-FR1-01 — 3D CAD Viewer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F4F6F8;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      box-shadow: 0 10px 32px rgba(15, 23, 42, 0.08);
+    }
+    body.dark-studio .glass-panel {
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+      color: #e2e8f0;
+    }
+    body.dark-studio .text-slate-900,
+    body.dark-studio .text-slate-800 { color: #f1f5f9 !important; }
+    body.dark-studio .text-slate-700 { color: #cbd5e1 !important; }
+    body.dark-studio .text-slate-600 { color: #94a3b8 !important; }
+    body.dark-studio .text-slate-500 { color: #94a3b8 !important; }
+    body.dark-studio .bg-slate-100\/80 { background-color: rgba(30, 41, 59, 0.85) !important; }
+    body.dark-studio .bg-slate-50\/60 { background-color: rgba(30, 41, 59, 0.5) !important; }
+    body.dark-studio .bg-white\/80 { background-color: rgba(30, 41, 59, 0.8) !important; }
+    body.dark-studio .border-slate-200\/70 { border-color: rgba(148, 163, 184, 0.16) !important; }
+    body.dark-studio .border-slate-200\/60 { border-color: rgba(148, 163, 184, 0.16) !important; }
+    body.dark-studio .hover\:bg-white:hover { background-color: rgba(51, 65, 85, 0.9) !important; }
+    body.dark-studio .hover\:bg-slate-100\/80:hover { background-color: rgba(51, 65, 85, 0.7) !important; }
+
+    .btn-active {
+      background-color: #00A587 !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 10px rgba(0, 165, 135, 0.38);
+    }
+    .dim-label {
+      position: fixed;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.88);
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      border: 1px solid rgba(0, 165, 135, 0.75);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      z-index: 15;
+    }
+    #hover-tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 40;
+      transition: opacity 0.12s ease;
+    }
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+    input[type="range"] {
+      accent-color: #00A587;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="text-slate-800">
+
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Dimension Labels Overlay Container -->
+  <div id="dim-labels-container" class="pointer-events-none fixed inset-0 z-10 hidden"></div>
+
+  <!-- Hover Tooltip -->
+  <div id="hover-tooltip" class="glass-panel rounded-xl px-3 py-2 text-xs opacity-0 pointer-events-none max-w-[250px]">
+    <div class="flex items-center gap-1.5 mb-0.5">
+      <span id="tt-pos" class="font-mono-tech text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#00A587] border border-emerald-200">POS 01</span>
+      <span id="tt-pn" class="font-mono-tech text-[10px] text-slate-400">PN 444512</span>
+    </div>
+    <div id="tt-name" class="font-semibold text-slate-800 leading-snug">GUBW3 Base Enclosure</div>
+    <div id="tt-hint" class="text-[10px] text-slate-500 mt-0.5">Right-click to inspect inside</div>
+  </div>
+
+  <!-- Status Toast Notification -->
+  <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 glass-panel rounded-full px-4 py-2 flex items-center gap-2 text-xs font-semibold text-slate-700 opacity-0 -translate-y-2 pointer-events-none">
+    <span class="w-2.5 h-2.5 rounded-full bg-[#00A587]"></span>
+    <span id="toast-msg">View Mode: X-Ray</span>
+  </div>
+
+  <!-- Top-Left Compact Header Badge -->
+  <header class="fixed top-4 left-4 z-20 max-w-xs sm:max-w-sm pointer-events-auto">
+    <div class="glass-panel rounded-2xl p-3.5">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#00A587]"></span>
+          <span class="text-[11px] font-bold tracking-wider uppercase text-slate-500">Pepperl+Fuchs</span>
+        </div>
+        <span class="font-mono-tech text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100/80 text-slate-600 border border-slate-200/70">
+          PN 70216353
+        </span>
+      </div>
+      <h1 class="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-tight font-mono-tech">
+        GUBW3.D.CP.IUH1-F720-V1-FR1-01
+      </h1>
+      <p class="text-[11px] text-slate-500 mt-1">
+        Right-click model to cycle: <span class="font-semibold text-[#00A587]">Solid → X-Ray → Inside Only</span>
+      </p>
+
+      <!-- Contextual Sub-Controls for X-Ray & Inside Only -->
+      <div id="xray-controls" class="hidden mt-2.5 pt-2.5 border-t border-slate-200/70 space-y-1.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-semibold text-slate-700">Shell Opacity</span>
+          <span id="xray-opacity-val" class="font-mono-tech font-bold text-[#00A587]">18%</span>
+        </div>
+        <input id="xray-opacity-slider" type="range" min="5" max="50" value="18" class="w-full h-1.5 rounded-lg cursor-pointer" />
+      </div>
+
+      <div id="inside-controls" class="hidden mt-2.5 pt-2.5 border-t border-slate-200/70 flex items-center justify-between text-[11px]">
+        <span class="font-semibold text-slate-700">Show Enclosure Wireframe Bounds</span>
+        <button id="toggle-bounds-btn" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100/80 text-slate-700 hover:bg-white transition">
+          OFF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Right-Side Collapsible Inspector Drawer -->
+  <aside id="inspector-wrapper" class="fixed top-4 right-4 z-20 flex flex-col items-end pointer-events-auto">
+    <div class="flex items-center gap-2 mb-2">
+      <button id="toggle-theme-btn" title="Toggle Dark/Light Studio" class="glass-panel rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 hover:text-[#00A587] transition flex items-center gap-1.5">
+        <svg id="theme-icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+        </svg>
+        <svg id="theme-icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+        <span class="hidden sm:inline" id="theme-label">Dark Studio</span>
+      </button>
+
+      <button id="toggle-inspector-btn" class="glass-panel rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:text-[#00A587] transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        <span>Inspector</span>
+        <svg id="inspector-chevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+    </div>
+
+    <div id="inspector-panel" class="glass-panel rounded-2xl w-72 sm:w-80 max-h-[calc(100vh-145px)] flex flex-col overflow-hidden transition-all duration-200">
+      <!-- Selected Component Detail -->
+      <div class="p-3.5 border-b border-slate-200/70 bg-slate-50/60">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Selected Part</span>
+          <span id="sel-pos" class="font-mono-tech text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-[#00A587]">POS 05</span>
+        </div>
+        <div id="sel-name" class="text-sm font-bold text-slate-800 leading-snug">UHF RFID Reader</div>
+        <div id="sel-type" class="font-mono-tech text-[11px] text-slate-500 mt-0.5 break-all">IUH1-F720-V1-FR1-01</div>
+        <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+          <div class="bg-white/80 rounded-lg px-2 py-1 border border-slate-200/60">
+            <span class="text-slate-400 block text-[9px] uppercase">Part No.</span>
+            <span id="sel-pn" class="font-mono-tech font-semibold text-slate-700">70165800</span>
+          </div>
+          <div class="bg-white/80 rounded-lg px-2 py-1 border border-slate-200/60">
+            <span class="text-slate-400 block text-[9px] uppercase">Qty</span>
+            <span id="sel-qty" class="font-mono-tech font-semibold text-slate-700">1</span>
+          </div>
+        </div>
+        <p id="sel-desc" class="text-[11px] text-slate-600 mt-2 leading-relaxed">
+          140 × 140 × 50.6 mm industrial UHF RFID read/write head with teal radome, 4 status LEDs, 7×7 rear waffle heatsink, and M12 connector.
+        </p>
+      </div>
+
+      <!-- Tabs: BOM (15 items) / Wiring (-X1) -->
+      <div class="flex border-b border-slate-200/70 text-xs font-semibold">
+        <button id="tab-bom" class="flex-1 py-2 text-[#00A587] border-b-2 border-[#00A587] bg-white/60 transition">BOM (15 items)</button>
+        <button id="tab-wiring" class="flex-1 py-2 text-slate-500 hover:text-slate-800 transition">Wiring (-X1)</button>
+      </div>
+
+      <!-- BOM List Content -->
+      <div id="content-bom" class="p-2 overflow-y-auto custom-scroll space-y-1 max-h-60">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Wiring Reference Content -->
+      <div id="content-wiring" class="p-3 overflow-y-auto custom-scroll hidden text-xs space-y-2">
+        <div class="text-[11px] text-slate-500 mb-1">
+          <strong class="text-slate-700">IUH1-F720-V1-FR1-01</strong> via <span class="font-mono-tech">V1-W-2M-PUR-ABG</span> to <strong class="text-slate-700">-X1</strong> (AKZ 2.5):
+        </div>
+        <div class="space-y-1.5 font-mono-tech text-[11px]">
+          <div class="flex items-center justify-between bg-white/80 px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#7c3f1d]"></span>Pin 1 (+)</span>
+            <span class="text-slate-400">BN →</span>
+            <span class="font-bold text-slate-800">-X1 : 1</span>
+          </div>
+          <div class="flex items-center justify-between bg-white/80 px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-slate-100 border border-slate-400"></span>Pin 2 (A)</span>
+            <span class="text-slate-400">WH →</span>
+            <span class="font-bold text-slate-800">-X1 : 2</span>
+          </div>
+          <div class="flex items-center justify-between bg-white/80 px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>Pin 3 (-)</span>
+            <span class="text-slate-400">BU →</span>
+            <span class="font-bold text-slate-800">-X1 : 3</span>
+          </div>
+          <div class="flex items-center justify-between bg-white/80 px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-slate-900"></span>Pin 4 (B)</span>
+            <span class="text-slate-400">BK →</span>
+            <span class="font-bold text-slate-800">-X1 : 4</span>
+          </div>
+          <div class="flex items-center justify-between bg-white/80 px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 border border-dashed border-slate-700"></span>Pin 5 (SH)</span>
+            <span class="text-slate-400">SH →</span>
+            <span class="font-bold text-slate-800">-X1 : SH</span>
+          </div>
+        </div>
+        <div class="pt-1.5 text-[10px] text-slate-500 flex justify-between border-t border-slate-200/60">
+          <span>24 Vdc (Max 30 Vdc)</span>
+          <span>2 A | Max 25 W</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Floating Glassmorphic Control Bar -->
+  <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[97vw] pointer-events-auto">
+    <div class="glass-panel rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-2">
+      <!-- View Modes -->
+      <div class="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl">
+        <button data-mode="solid" class="mode-btn btn-active px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white transition">Solid</button>
+        <button data-mode="xray" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white transition">X-Ray</button>
+        <button data-mode="inside" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white transition">Inside Only</button>
+      </div>
+
+      <!-- Exploded View Toggle + Slider -->
+      <div class="flex items-center gap-2 bg-slate-100/80 px-2.5 py-1 rounded-xl">
+        <button id="toggle-explode-btn" class="text-xs font-semibold text-slate-700 hover:text-[#00A587] transition">Explode</button>
+        <input id="explode-slider" type="range" min="0" max="100" value="0" class="w-16 sm:w-20 h-1.5 cursor-pointer" title="Explode Assembly" />
+      </div>
+
+      <!-- Camera Presets -->
+      <div class="flex items-center gap-0.5 bg-slate-100/80 p-1 rounded-xl">
+        <button data-cam="iso" class="cam-btn px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white hover:text-[#00A587] transition">Iso</button>
+        <button data-cam="front" class="cam-btn px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white hover:text-[#00A587] transition">Front</button>
+        <button data-cam="side" class="cam-btn px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white hover:text-[#00A587] transition">Side Cut</button>
+        <button data-cam="rear" class="cam-btn px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white hover:text-[#00A587] transition">Rear Heatsink</button>
+        <button data-cam="terminals" class="cam-btn px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white hover:text-[#00A587] transition">Terminals</button>
+        <button data-cam="top" class="cam-btn px-2 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white hover:text-[#00A587] transition">Top</button>
+      </div>
+
+      <!-- Feature Toggles -->
+      <div class="flex items-center gap-1">
+        <button id="toggle-dims-btn" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100/80 hover:bg-white transition">Dims</button>
+        <button id="toggle-leds-btn" class="btn-active px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">Live LEDs</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Three.js Application Module -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. COMPLETE 15-ITEM BOM METADATA (Drawing 354-3186 Sheet 10)
+    // =========================================================================
+    const BOM_ITEMS = [
+      { id: '01', key: 'enclosure', pos: '01', pn: '444512', qty: '1', name: 'GUBW3 Base Enclosure & Cover', type: 'GUBW3.SEC.ENC.7005.66.-50.IT', desc: 'Cast aluminum flameproof housing (RAL 7005 Mouse Grey, IP66), 260×335×193 mm overall, 4 mounting lugs (228×285 mm pitch, Ø10.5 mm), screw-on Ø155 mm glass window cover.' },
+      { id: '02', key: 'plate', pos: '02', pn: '301799', qty: '1', name: 'GUB*2/3 Mounting Plate', type: 'MP ZCX 0185x0185x02-GUB2-X2/3-X3', desc: '185 × 185 × 2 mm zinc-plated steel plate with chamfered corners, 94 × 35 mm horizontal center slot, 3× Ø6.60 holes, and 4× Ø5.50 holes.' },
+      { id: '03', key: 'studs', pos: '03', pn: '70216392', qty: '3', name: 'M6×110 Threaded Studs', type: 'SCREW H MT06.0X110V/A2 DA 976', desc: '3× M6×110 stainless threaded rods at (-80,0), (+80,0), (0,+80) mm spacing the mounting plate ~89 mm from the inner rear wall.' },
+      { id: '04', key: 'nuts', pos: '04', pn: '203753', qty: '6', name: 'M6 Hex Spacing Nuts', type: 'NUT X MT 06.0010V/A4 | 4032', desc: '6× M6 stainless hex nuts clamping the mounting plate front and back on the 3 threaded studs.' },
+      { id: '05', key: 'reader', pos: '05', pn: '70165800', qty: '1', name: 'UHF RFID Reader', type: 'IUH1-F720-V1-FR1-01', desc: '140 × 140 × 50.6 mm Pepperl+Fuchs UHF RFID read/write head with #00A587 teal radome, 4 status LEDs, 7×7 rear waffle heatsink, side rating label, and M12 barrel.' },
+      { id: '06', key: 'cable', pos: '06', pn: '240005-0001', qty: '1', name: 'Angled M12 Shielded Cordset', type: 'V1-W-2M-PUR-ABG', desc: '90° angled M12 female connector, A-coded 4-pin + shield, grey PUR jacket with BN, WH, BU, BK, SH leads routed to -X1.' },
+      { id: '07', key: 'm5screws', pos: '07', pn: '043175', qty: '4', name: 'M5×10 Socket Head Screws', type: 'SCREW YIMT05.0X010V/A2 4762', desc: '4× M5×10 stainless socket head screws securing the RFID reader onto the mounting plate (100×100 mm pattern).' },
+      { id: '08', key: 'dinrail', pos: '08', pn: '533539', qty: '1', name: 'NS 15 Miniature DIN Rail', type: 'RAIL D S 2000X015X05 NS 15', desc: '50 mm cut-to-length Phoenix Contact NS 15 DIN rail mounted horizontally on the rear inner wall at Y = -50 mm.' },
+      { id: '09', key: 'terminals', pos: '09', pn: '240075', qty: '5', name: 'AKZ 2.5 Screw Terminals (-X1)', type: 'CLAMP S 02BG2.50S5.10WE AKZ2.5', desc: '5× Weidmüller AKZ 2.5 beige terminal blocks labeled -X1 (1, 2, 3, 4, SH) for 24 Vdc power, RS-485 A/B, and shield.' },
+      { id: '10', key: 'endplate', pos: '10', pn: '240074', qty: '1', name: 'AKZ 2.5 Terminal End Plate', type: 'CLAMP END PLATE BG AP AKZ2.5', desc: 'Weidmüller AP AKZ 2.5 insulating end partition plate on the right side of the terminal stack.' },
+      { id: '11', key: 'endbrackets', pos: '11', pn: '241402', qty: '2', name: 'ZEW 15 Terminal End Brackets', type: 'CLAMP A END BRACKET ZEW 15', desc: '2× Weidmüller ZEW 15 end clamps locking the -X1 terminal block assembly onto the NS 15 DIN rail.' },
+      { id: '12', key: 'm4screws', pos: '12', pn: '231653', qty: '2', name: 'M4×10 Pan Head Screws', type: 'SCREW PHMT04.0x010V/A2 7045', desc: '2× M4×10 stainless pan head screws fixing the NS 15 DIN rail at X = ±12.5 mm, Y = -50 mm.' },
+      { id: '13', key: 'gland', pos: '13', pn: '70106362', qty: '1', name: 'M20 Ex Cable Gland', type: 'CG.BN.M20XS.BN.S.16', desc: 'Nickel-plated brass M20×1.5 Ex cable gland for non-armored cables, centered on bottom wall 60 mm from rear.' },
+      { id: '14', key: 'seal', pos: '14', pn: '272974', qty: '1', name: 'M20 Sealing Washer', type: 'SEAL M20 FI', desc: 'IP66 M20 fiber sealing washer seated between the M20 cable gland and the enclosure bottom wall.' },
+      { id: '15', key: 'label', pos: '15', pn: '445520', qty: '1', name: 'Ex Certification Label', type: 'ETIC. H.B. 80x50 x CAB A4+', desc: '80 × 50 mm metallic certification nameplate on lower-left exterior wall (Ex db IIC T6 Gb, IP66).' }
+    ];
+    const BOM_BY_KEY = Object.fromEntries(BOM_ITEMS.map(item => [item.key, item]));
+
+    // =========================================================================
+    // 2. SCENE, CAMERA, RENDERER & BALANCED 360° STUDIO LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xF4F6F8);
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.5, 500);
+    camera.position.set(42, 24, 48);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 16;
+    controls.maxDistance = 140;
+    controls.target.set(0, -0.5, 0);
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.PAN,
+      RIGHT: null // Reserved for Solid -> X-Ray -> Inside Only cycling
+    };
+
+    // 360-degree studio lighting rig (rear & fill lights boost automatically in Inside Only mode)
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xdbeafe, 1.05);
+    hemiLight.position.set(0, 60, 0);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    keyLight.position.set(35, 48, 45);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.camera.near = 10;
+    keyLight.shadow.camera.far = 160;
+    const d = 34;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.8);
+    fillLight.position.set(-40, 22, 25);
+    scene.add(fillLight);
+
+    const rearRimLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    rearRimLight.position.set(-18, 28, -48);
+    scene.add(rearRimLight);
+
+    const bottomBounceLight = new THREE.DirectionalLight(0xf1f5f9, 0.45);
+    bottomBounceLight.position.set(15, -35, -20);
+    scene.add(bottomBounceLight);
+
+    // Subtle Studio Shadow Catcher + Grid
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 180),
+      new THREE.ShadowMaterial({ opacity: 0.08 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -18.5;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const grid = new THREE.GridHelper(100, 20, 0xcbd5e1, 0xe2e8f0);
+    grid.position.y = -18.52;
+    grid.material.opacity = 0.48;
+    grid.material.transparent = true;
+    scene.add(grid);
+
+    // =========================================================================
+    // 3. HIGH-RES PROCEDURAL CANVAS TEXTURES
+    // =========================================================================
+    // 3A. Photorealistic Pepperl+Fuchs IUH1-F720-V1-FR1-01 Front Teal Face
+    function createRfidFrontTexture() {
+      const size = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Pepperl+Fuchs Corporate Teal (#00A587)
+      ctx.fillStyle = '#00A587';
+      ctx.fillRect(0, 0, size, size);
+
+      // Subtle polymer micro-matte texture
+      for (let i = 0; i < 8000; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.025)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      // Upper P+F Logo Square + PEPPERL+FUCHS wordmark
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(115, 195, 76, 76);
+      // Stylized white P+F mark inside square
+      ctx.fillStyle = '#00A587';
+      ctx.font = 'bold 46px Inter, sans-serif';
+      ctx.fillText('P', 128, 250);
+      ctx.fillRect(154, 212, 24, 9);
+      ctx.fillRect(162, 204, 9, 25);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 72px Inter, sans-serif';
+      ctx.fillText('PEPPERL+FUCHS', 210, 260);
+
+      // Subtext: 68307 Mannheim, Germany   www.pepperl-fuchs.com
+      ctx.font = '600 25px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillText('68307 Mannheim, Germany     www.pepperl-fuchs.com', 120, 312);
+
+      // Right-side RFID Rounded Square Icon with Radio Wave Arcs
+      const rx = 690, ry = 420, rw = 180, rh = 180;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, rw, rh, 26);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 44px Inter, sans-serif';
+      ctx.fillText('RFID', rx + 24, ry + 148);
+
+      // Radio wave arcs inside top-right of RFID icon
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      for (let r = 24; r <= 72; r += 24) {
+        ctx.beginPath();
+        ctx.arc(rx + 115, ry + 88, r, -Math.PI * 0.42, Math.PI * 0.12);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(rx + 112, ry + 88, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4 Crisp Black Status Icons directly above the 4 LED light-pipes
+      const iconY = 815;
+      const iconXs = [362, 462, 562, 662];
+      ctx.strokeStyle = '#0f172a';
+      ctx.fillStyle = '#0f172a';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+
+      // 1) Power Icon
+      ctx.beginPath();
+      ctx.arc(iconXs[0], iconY, 22, -Math.PI * 0.28, Math.PI * 1.28);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(iconXs[0], iconY - 28);
+      ctx.lineTo(iconXs[0], iconY - 4);
+      ctx.stroke();
+
+      // 2) Data Transfer (⇄)
+      const dx = iconXs[1];
+      ctx.beginPath();
+      ctx.moveTo(dx - 22, iconY - 9); ctx.lineTo(dx + 22, iconY - 9);
+      ctx.moveTo(dx + 12, iconY - 19); ctx.lineTo(dx + 22, iconY - 9); ctx.lineTo(dx + 12, iconY + 1);
+      ctx.moveTo(dx + 22, iconY + 11); ctx.lineTo(dx - 22, iconY + 11);
+      ctx.moveTo(dx - 12, iconY + 1); ctx.lineTo(dx - 22, iconY + 11); ctx.lineTo(dx - 12, iconY + 21);
+      ctx.stroke();
+
+      // 3) RF Antenna Icon
+      const ax = iconXs[2];
+      ctx.beginPath();
+      ctx.moveTo(ax, iconY + 22); ctx.lineTo(ax, iconY - 8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ax, iconY - 10, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.arc(ax, iconY - 10, 16, -Math.PI * 0.25, Math.PI * 0.25);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ax, iconY - 10, 16, Math.PI * 0.75, Math.PI * 1.25);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ax, iconY - 10, 26, -Math.PI * 0.25, Math.PI * 0.25);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ax, iconY - 10, 26, Math.PI * 0.75, Math.PI * 1.25);
+      ctx.stroke();
+
+      // 4) Star / Status Icon
+      const sx = iconXs[3];
+      ctx.lineWidth = 6.5;
+      for (let a = 0; a < 3; a++) {
+        const ang = (a * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(sx - Math.cos(ang) * 20, iconY - Math.sin(ang) * 20);
+        ctx.lineTo(sx + Math.cos(ang) * 20, iconY + Math.sin(ang) * 20);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // 3B. Side Rating Label Texture (White-on-Charcoal for IUH1-F720 Side Flank)
+    function createRfidSideLabelTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 768;
+      canvas.height = 192;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#22262A';
+      ctx.fillRect(0, 0, 768, 192);
+
+      // Left text block
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 26px JetBrains Mono, monospace';
+      ctx.fillText('IUH1-F720-V1-FR1-01', 24, 52);
+      ctx.font = '500 20px Inter, sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('Part No. 70165800', 24, 86);
+      ctx.fillText('Made in Singapore', 24, 118);
+      ctx.fillText('18–30 V DC, < 400 mA', 24, 150);
+
+      // CE Mark & WEEE icons
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 40px Inter, sans-serif';
+      ctx.fillText('CE', 405, 108);
+
+      // Small warning triangle
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(510, 68); ctx.lineTo(535, 112); ctx.lineTo(485, 112); ctx.closePath();
+      ctx.stroke();
+
+      // Procedural DataMatrix code on right
+      const dmX = 620, dmY = 36, cell = 9;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(dmX - 6, dmY - 6, 12 * cell + 12, 12 * cell + 12);
+      ctx.fillStyle = '#0f172a';
+      for (let r = 0; r < 12; r++) {
+        for (let c = 0; c < 12; c++) {
+          const isBorder = r === 11 || c === 0 || (r === 0 && c % 2 === 0) || (c === 11 && r % 2 === 1);
+          const hash = ((r * 17 + c * 31) % 7) > 2;
+          if (isBorder || hash) {
+            ctx.fillRect(dmX + c * cell, dmY + r * cell, cell - 1, cell - 1);
+          }
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // 3C. External GUBW3 Cover Bezel Text
+    function createBezelTexture() {
+      const size = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#6E7376';
+      ctx.fillRect(0, 0, size, size);
+
+      const cx = size / 2, cy = size / 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, cy, 455, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, 375, 0, Math.PI * 2); ctx.stroke();
+
+      function drawArcText(text, radius, startAngle, endAngle, flip = false) {
+        ctx.save();
+        ctx.font = 'bold 34px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const step = (endAngle - startAngle) / (text.length - 1);
+        for (let i = 0; i < text.length; i++) {
+          const angle = startAngle + i * step;
+          ctx.save();
+          ctx.translate(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+          ctx.rotate(angle + (flip ? -Math.PI / 2 : Math.PI / 2));
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.fillText(text[i], 1.5, 1.5);
+          ctx.fillStyle = 'rgba(235,240,235,0.85)';
+          ctx.fillText(text[i], 0, 0);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      drawArcText('NON APRIRE SOTTO TENSIONE', 416, -Math.PI * 0.86, -Math.PI * 0.14, false);
+      drawArcText('DISCONNECT POWER BEFORE OPENING', 416, Math.PI * 0.88, Math.PI * 0.12, true);
+
+      ctx.font = 'bold 26px JetBrains Mono, monospace';
+      ctx.fillStyle = 'rgba(235,240,235,0.88)';
+      ctx.textAlign = 'center';
+      ctx.fillText('W2-3', cx + 416, cy + 8);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // 3D. External Side Ex Certification Label (Pos. 15)
+    function createExLabelTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 320;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 512, 320);
+      grad.addColorStop(0, '#e2e8f0');
+      grad.addColorStop(0.5, '#f8fafc');
+      grad.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 320);
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(12, 12, 488, 296);
+
+      ctx.fillStyle = '#00A587';
+      ctx.fillRect(16, 16, 480, 54);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 28px Inter, sans-serif';
+      ctx.fillText('PEPPERL+FUCHS', 32, 52);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 24px JetBrains Mono, monospace';
+      ctx.fillText('GUBW3.D.CP.IUH1-F720', 30, 110);
+      ctx.font = '600 20px JetBrains Mono, monospace';
+      ctx.fillText('Item No.: 70216353', 30, 146);
+      ctx.fillText('Ex db IIC T6 Gb', 30, 186);
+      ctx.fillText('Ex tb IIIC T85°C Db IP66', 30, 218);
+      ctx.font = '500 17px Inter, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.fillText('INERIS 14 ATEX 0035X  |  24Vdc  2A  25W', 30, 260);
+      ctx.fillText('Tamb: -20°C to +65°C', 30, 288);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // =========================================================================
+    // 4. MATERIALS (Solid, Technical CAD Ghost X-Ray, Teal Polymer, Anodized)
+    // =========================================================================
+    const matHousingSolid = new THREE.MeshStandardMaterial({
+      color: 0x6E7376, // RAL 7005 Mouse Grey
+      roughness: 0.45,
+      metalness: 0.46
+    });
+
+    const matHousingXray = new THREE.MeshPhysicalMaterial({
+      color: 0x94b8c8,
+      roughness: 0.15,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const matBezelSolid = new THREE.MeshStandardMaterial({
+      map: createBezelTexture(),
+      roughness: 0.48,
+      metalness: 0.45
+    });
+
+    const matGlass = new THREE.MeshPhysicalMaterial({
+      color: 0xe6f6f3,
+      roughness: 0.05,
+      metalness: 0.0,
+      transmission: 0.88,
+      thickness: 1.0,
+      ior: 1.52,
+      transparent: true,
+      opacity: 0.92
+    });
+
+    const matCadWireframe = new THREE.LineBasicMaterial({
+      color: 0x0ea5e9,
+      transparent: true,
+      opacity: 0.38
+    });
+
+    const matTealRadome = new THREE.MeshStandardMaterial({
+      color: 0x00A587,
+      roughness: 0.36,
+      metalness: 0.08
+    });
+
+    const matTealFace = new THREE.MeshStandardMaterial({
+      map: createRfidFrontTexture(),
+      roughness: 0.34,
+      metalness: 0.06
+    });
+
+    const matCharcoalBase = new THREE.MeshStandardMaterial({
+      color: 0x22262A,
+      roughness: 0.42,
+      metalness: 0.62
+    });
+
+    const matSideLabel = new THREE.MeshStandardMaterial({
+      map: createRfidSideLabelTexture(),
+      roughness: 0.35,
+      metalness: 0.2
+    });
+
+    const matZincSteel = new THREE.MeshStandardMaterial({
+      color: 0xcbd2d9,
+      roughness: 0.32,
+      metalness: 0.78
+    });
+
+    const matStainless = new THREE.MeshStandardMaterial({
+      color: 0xb8c0c8,
+      roughness: 0.26,
+      metalness: 0.86
+    });
+
+    const matBrassNickel = new THREE.MeshStandardMaterial({
+      color: 0xd8dce0,
+      roughness: 0.22,
+      metalness: 0.88
+    });
+
+    const matGoldPin = new THREE.MeshStandardMaterial({
+      color: 0xeab308,
+      roughness: 0.25,
+      metalness: 0.92
+    });
+
+    const matCablePur = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.62,
+      metalness: 0.06
+    });
+
+    const matTerminalBeige = new THREE.MeshStandardMaterial({
+      color: 0xd8cdb8,
+      roughness: 0.55,
+      metalness: 0.05
+    });
+
+    const matTerminalGrey = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      roughness: 0.55,
+      metalness: 0.08
+    });
+
+    const matExLabel = new THREE.MeshStandardMaterial({
+      map: createExLabelTexture(),
+      roughness: 0.3,
+      metalness: 0.55
+    });
+
+    const matSealFiber = new THREE.MeshStandardMaterial({
+      color: 0x166534,
+      roughness: 0.75,
+      metalness: 0.05
+    });
+
+    // Collections for raycasting, X-Ray swapping, and BOM highlighting
+    const externalHousingMeshes = [];
+    const externalWireframeLines = [];
+    const interactiveMeshes = [];
+    const meshesByBomKey = {};
+
+    function registerMesh(mesh, bomKey, isExternal = false, addCadEdges = false) {
+      mesh.userData.bomKey = bomKey;
+      mesh.userData.isExternal = isExternal;
+      mesh.userData.solidMaterial = mesh.material;
+      mesh.castShadow = !isExternal || mesh.material !== matGlass;
+      mesh.receiveShadow = true;
+
+      interactiveMeshes.push(mesh);
+      if (!meshesByBomKey[bomKey]) meshesByBomKey[bomKey] = [];
+      meshesByBomKey[bomKey].push(mesh);
+
+      if (isExternal && mesh.material === matHousingSolid) {
+        externalHousingMeshes.push(mesh);
+      }
+
+      if (addCadEdges) {
+        const edges = new THREE.EdgesGeometry(mesh.geometry, 26);
+        const line = new THREE.LineSegments(edges, matCadWireframe);
+        line.visible = false;
+        mesh.add(line);
+        externalWireframeLines.push(line);
+      }
+      return mesh;
+    }
+
+    // =========================================================================
+    // 5. BUILD 3D ASSEMBLY (Scale: 1 unit = 10 mm)
+    // =========================================================================
+    const rootAssembly = new THREE.Group();
+    scene.add(rootAssembly);
+
+    const externalBodyGroup = new THREE.Group();
+    const coverGroup = new THREE.Group();
+    const studsGroup = new THREE.Group();
+    const plateGroup = new THREE.Group();
+    const readerGroup = new THREE.Group();
+    const internalStaticGroup = new THREE.Group();
+    const boundsWireframeGroup = new THREE.Group();
+    boundsWireframeGroup.visible = false;
+
+    rootAssembly.add(
+      externalBodyGroup,
+      coverGroup,
+      studsGroup,
+      plateGroup,
+      readerGroup,
+      internalStaticGroup,
+      boundsWireframeGroup
+    );
+
+    function roundedRectShape(w, h, r) {
+      const s = new THREE.Shape();
+      const hw = w / 2, hh = h / 2;
+      s.moveTo(-hw + r, -hh);
+      s.lineTo(hw - r, -hh);
+      s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+      s.lineTo(hw, hh - r);
+      s.quadraticCurveTo(hw, hh, hw - r, hh);
+      s.lineTo(-hw + r, hh);
+      s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+      s.lineTo(-hw, -hh + r);
+      s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+      return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // A. EXTERNAL GUBW3 ENCLOSURE BODY (260 × 335 × 193 mm overall)
+    // -------------------------------------------------------------------------
+    const outerBoxShape = roundedRectShape(26.0, 26.0, 1.8);
+    outerBoxShape.holes.push(roundedRectShape(23.2, 23.2, 1.4));
+    const wallGeo = new THREE.ExtrudeGeometry(outerBoxShape, {
+      depth: 13.3,
+      bevelEnabled: true,
+      bevelThickness: 0.35,
+      bevelSize: 0.3,
+      bevelSegments: 3
+    });
+    wallGeo.translate(0, 0, -8.45);
+    externalBodyGroup.add(registerMesh(new THREE.Mesh(wallGeo, matHousingSolid), 'enclosure', true, true));
+
+    const backWallGeo = new THREE.ExtrudeGeometry(roundedRectShape(26.0, 26.0, 1.8), {
+      depth: 1.2,
+      bevelEnabled: true,
+      bevelThickness: 0.25,
+      bevelSize: 0.2,
+      bevelSegments: 2
+    });
+    backWallGeo.translate(0, 0, -9.65);
+    externalBodyGroup.add(registerMesh(new THREE.Mesh(backWallGeo, matHousingSolid), 'enclosure', true, true));
+
+    const collarShape = roundedRectShape(26.0, 26.0, 1.8);
+    const collarHole = new THREE.Path();
+    collarHole.absarc(0, 0, 10.2, 0, Math.PI * 2, true);
+    collarShape.holes.push(collarHole);
+    const collarGeo = new THREE.ExtrudeGeometry(collarShape, {
+      depth: 1.0,
+      bevelEnabled: true,
+      bevelThickness: 0.2,
+      bevelSize: 0.2,
+      bevelSegments: 2
+    });
+    collarGeo.translate(0, 0, 4.15);
+    externalBodyGroup.add(registerMesh(new THREE.Mesh(collarGeo, matHousingSolid), 'enclosure', true, true));
+
+    // 4 Rear Mounting Lugs (228 × 285 mm pitch, Ø10.50 mm holes)
+    [
+      { x: -11.4, y: 14.25, signY: 1 },
+      { x: 11.4, y: 14.25, signY: 1 },
+      { x: -11.4, y: -14.25, signY: -1 },
+      { x: 11.4, y: -14.25, signY: -1 }
+    ].forEach((p, idx) => {
+      const lugShape = new THREE.Shape();
+      lugShape.moveTo(-1.8, -2.2);
+      lugShape.lineTo(1.8, -2.2);
+      lugShape.lineTo(1.4, 1.45);
+      lugShape.quadraticCurveTo(1.4, 2.0, 0.8, 2.0);
+      lugShape.lineTo(-0.8, 2.0);
+      lugShape.quadraticCurveTo(-1.4, 2.0, -1.4, 1.45);
+      lugShape.closePath();
+
+      const hole = new THREE.Path();
+      hole.absarc(0, 0.55, 0.525, 0, Math.PI * 2, true);
+      lugShape.holes.push(hole);
+
+      const lugGeo = new THREE.ExtrudeGeometry(lugShape, {
+        depth: 1.1,
+        bevelEnabled: true,
+        bevelThickness: 0.12,
+        bevelSize: 0.1,
+        bevelSegments: 2
+      });
+      const lug = registerMesh(new THREE.Mesh(lugGeo, matHousingSolid), 'enclosure', true, true);
+      lug.position.set(p.x, p.y - p.signY * 0.55, -9.65);
+      if (p.signY < 0) lug.rotation.z = Math.PI;
+      externalBodyGroup.add(lug);
+
+      if (idx === 2) {
+        const gndBoss = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 1.1, 16), matHousingSolid), 'enclosure', true);
+        gndBoss.rotation.x = Math.PI / 2;
+        gndBoss.position.set(-9.1, -13.9, -9.1);
+        externalBodyGroup.add(gndBoss);
+      }
+    });
+
+    // Side Ex Certification Label (Pos. 15: 80 × 50 mm)
+    const exLabel = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.12, 5.0, 8.0), matExLabel), 'label', true);
+    exLabel.position.set(-13.32, -6.5, -1.8);
+    externalBodyGroup.add(exLabel);
+
+    // Bottom M20 Cable Gland (Pos. 13) & Sealing Washer (Pos. 14)
+    const glandGroup = new THREE.Group();
+    glandGroup.position.set(0, -13.3, -3.65);
+    const sealWasher = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.22, 24), matSealFiber), 'seal', true);
+    sealWasher.position.y = -0.1;
+    const gHex1 = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.7, 6), matBrassNickel), 'gland', true);
+    gHex1.position.y = -0.52;
+    const gBody = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.22, 2.1, 24), matBrassNickel), 'gland', true);
+    gBody.position.y = -1.9;
+    const gHex2 = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 1.1, 6), matBrassNickel), 'gland', true);
+    gHex2.position.y = -3.2;
+    const gCap = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.85, 24), matBrassNickel), 'gland', true);
+    gCap.position.y = -4.1;
+    glandGroup.add(sealWasher, gHex1, gBody, gHex2, gCap);
+    externalBodyGroup.add(glandGroup);
+
+    // -------------------------------------------------------------------------
+    // B. CIRCULAR SCREW-ON WINDOW COVER (Ø155 mm Glass Window)
+    // -------------------------------------------------------------------------
+    const coverRingShape = new THREE.Shape();
+    coverRingShape.absarc(0, 0, 11.4, 0, Math.PI * 2, false);
+    const coverWindowHole = new THREE.Path();
+    coverWindowHole.absarc(0, 0, 7.75, 0, Math.PI * 2, true);
+    coverRingShape.holes.push(coverWindowHole);
+
+    const coverGeo = new THREE.ExtrudeGeometry(coverRingShape, {
+      depth: 4.1,
+      bevelEnabled: true,
+      bevelThickness: 0.35,
+      bevelSize: 0.3,
+      bevelSegments: 3
+    });
+    coverGeo.translate(0, 0, 5.15);
+    coverGroup.add(registerMesh(new THREE.Mesh(coverGeo, matHousingSolid), 'enclosure', true, true));
+
+    const bezelFace = registerMesh(new THREE.Mesh(new THREE.RingGeometry(7.75, 11.2, 64), matBezelSolid), 'enclosure', true);
+    bezelFace.position.z = 9.62;
+    coverGroup.add(bezelFace);
+
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const rib = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 3.4), matHousingSolid), 'enclosure', true);
+      rib.position.set(Math.cos(ang) * 11.45, Math.sin(ang) * 11.45, 7.2);
+      rib.rotation.z = ang;
+      coverGroup.add(rib);
+    }
+
+    const glassGeo = new THREE.CylinderGeometry(7.75, 7.75, 0.75, 48);
+    glassGeo.rotateX(Math.PI / 2);
+    const glassMesh = registerMesh(new THREE.Mesh(glassGeo, matGlass), 'enclosure', true);
+    glassMesh.position.z = 8.4;
+    coverGroup.add(glassMesh);
+
+    // Subtle Enclosure Wireframe Bounds (for Inside Only spatial reference)
+    const boundsBox = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(26.0, 26.0, 19.3)),
+      new THREE.LineBasicMaterial({ color: 0x00A587, transparent: true, opacity: 0.35 })
+    );
+    boundsWireframeGroup.add(boundsBox);
+
+    // -------------------------------------------------------------------------
+    // C. INTERNAL: 3× M6×110 STUDS (Pos. 03) & 6× M6 HEX NUTS (Pos. 04)
+    // -------------------------------------------------------------------------
+    [[-8.0, 0.0], [8.0, 0.0], [0.0, 8.0]].forEach(([sx, sy]) => {
+      const studGeo = new THREE.CylinderGeometry(0.3, 0.3, 11.0, 16);
+      studGeo.rotateX(Math.PI / 2);
+      const stud = registerMesh(new THREE.Mesh(studGeo, matStainless), 'studs', false);
+      stud.position.set(sx, sy, -8.45 + 5.5);
+      studsGroup.add(stud);
+
+      [-0.35, 0.55].forEach(offsetZ => {
+        const nutGeo = new THREE.CylinderGeometry(0.58, 0.58, 0.48, 6);
+        nutGeo.rotateX(Math.PI / 2);
+        const nut = registerMesh(new THREE.Mesh(nutGeo, matStainless), 'nuts', false);
+        nut.position.set(sx, sy, 0.45 + offsetZ);
+        studsGroup.add(nut);
+      });
+    });
+
+    // -------------------------------------------------------------------------
+    // D. INTERNAL: MOUNTING PLATE (Pos. 02 — 185×185×2 mm, 94×35 mm Slot)
+    // -------------------------------------------------------------------------
+    const plateShape = new THREE.Shape();
+    const ps = 9.25, ch = 2.2;
+    plateShape.moveTo(-ps + ch, -ps);
+    plateShape.lineTo(ps - ch, -ps);
+    plateShape.lineTo(ps, -ps + ch);
+    plateShape.lineTo(ps, ps - ch);
+    plateShape.lineTo(ps - ch, ps);
+    plateShape.lineTo(-ps + ch, ps);
+    plateShape.lineTo(-ps, ps - ch);
+    plateShape.lineTo(-ps, -ps + ch);
+    plateShape.closePath();
+
+    // Central horizontal 94 × 35 mm stadium cutout (reveals reader's 7×7 waffle heatsink!)
+    const slotPath = new THREE.Path();
+    const sr = 1.75, sl = 4.7 - sr;
+    slotPath.absarc(-sl, 0, sr, Math.PI / 2, Math.PI * 1.5, false);
+    slotPath.absarc(sl, 0, sr, -Math.PI / 2, Math.PI / 2, false);
+    slotPath.closePath();
+    plateShape.holes.push(slotPath);
+
+    const plateGeo = new THREE.ExtrudeGeometry(plateShape, { depth: 0.2, bevelEnabled: false });
+    plateGeo.translate(0, 0, 0.45);
+    plateGroup.add(registerMesh(new THREE.Mesh(plateGeo, matZincSteel), 'plate', false));
+
+    // -------------------------------------------------------------------------
+    // E. PHOTOREALISTIC IUH1-F720-V1-FR1-01 UHF RFID READER (Pos. 05 & 07)
+    //    Exact Dimensions: 140 mm (W) × 140 mm (H) × 50.6 mm (D)
+    //    Plate front is at Z = +0.65 -> Reader spans Z = +0.65 to +5.71
+    // -------------------------------------------------------------------------
+    // 1) Rear Die-Cast Charcoal Base (~22 mm solid body + ~10 mm waffle heatsink = 32 mm)
+    const rearBodyGeo = new THREE.ExtrudeGeometry(roundedRectShape(14.0, 14.0, 0.85), {
+      depth: 2.2,
+      bevelEnabled: true,
+      bevelThickness: 0.1,
+      bevelSize: 0.08,
+      bevelSegments: 2
+    });
+    rearBodyGeo.translate(0, 0, 1.65); // Z: +1.65 to +3.85
+    readerGroup.add(registerMesh(new THREE.Mesh(rearBodyGeo, matCharcoalBase), 'reader', false));
+
+    // 2) Prominent 7×7 3D Waffle-Grid Heatsink on Back Face (Z: +0.65 to +1.65, ~10 mm deep)
+    const finGeo = new THREE.BoxGeometry(1.15, 1.15, 1.0);
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < 7; c++) {
+        // Leave space for the 4 corner M5 mounting bosses (100×100 mm) and pressure plug
+        const fx = -5.4 + c * 1.8;
+        const fy = -5.4 + r * 1.8;
+        const isPlugSpot = r === 3 && c === 5;
+        if (isPlugSpot) continue;
+
+        const fin = registerMesh(new THREE.Mesh(finGeo, matCharcoalBase), 'reader', false);
+        fin.position.set(fx, fy, 1.15);
+        readerGroup.add(fin);
+      }
+    }
+
+    // Small Hexagonal Pressure-Equalization Plug on Rear
+    const eqPlugGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.65, 6);
+    eqPlugGeo.rotateX(Math.PI / 2);
+    const eqPlug = registerMesh(new THREE.Mesh(eqPlugGeo, matCharcoalBase), 'reader', false);
+    eqPlug.position.set(3.6, 0.0, 1.32);
+    readerGroup.add(eqPlug);
+
+    // 3) Front Pepperl+Fuchs Teal Radome (~18 mm thick, Z: +3.85 to +5.65)
+    const tealBodyGeo = new THREE.ExtrudeGeometry(roundedRectShape(14.0, 14.0, 0.85), {
+      depth: 1.55,
+      bevelEnabled: true,
+      bevelThickness: 0.14,
+      bevelSize: 0.12,
+      bevelSegments: 3
+    });
+    tealBodyGeo.translate(0, 0, 3.85);
+    readerGroup.add(registerMesh(new THREE.Mesh(tealBodyGeo, matTealRadome), 'reader', false));
+
+    // Slightly raised inner rounded-square front plateau + High-Res Branded Face
+    const plateauGeo = new THREE.ExtrudeGeometry(roundedRectShape(12.6, 12.6, 0.7), {
+      depth: 0.22,
+      bevelEnabled: true,
+      bevelThickness: 0.06,
+      bevelSize: 0.06,
+      bevelSegments: 2
+    });
+    plateauGeo.translate(0, 0, 5.42);
+    readerGroup.add(registerMesh(new THREE.Mesh(plateauGeo, matTealRadome), 'reader', false));
+
+    const facePlane = registerMesh(new THREE.Mesh(new THREE.PlaneGeometry(12.2, 12.2), matTealFace), 'reader', false);
+    facePlane.position.set(0, 0, 5.71);
+    readerGroup.add(facePlane);
+
+    // 4) Four Recessed Translucent Animated LED Light-Pipe Bars along bottom edge
+    const ledMaterials = [
+      new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.1, roughness: 0.2 }), // Power (Green)
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.9, roughness: 0.2 }), // Data (Amber)
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0ea5e9, emissiveIntensity: 0.9, roughness: 0.2 }), // RF (Blue)
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x38bdf8, emissiveIntensity: 0.25, roughness: 0.25 }) // Status
+    ];
+    const ledXs = [-1.68, -0.56, 0.56, 1.68];
+    ledXs.forEach((lx, i) => {
+      const ledBar = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.24), ledMaterials[i]), 'reader', false);
+      ledBar.position.set(lx, -5.05, 5.64);
+      readerGroup.add(ledBar);
+    });
+
+    // 5) Side Housing Details: White-on-Charcoal Rating Label + Grounding Screw Boss
+    const sideLabelMesh = registerMesh(new THREE.Mesh(new THREE.PlaneGeometry(2.1, 8.8), matSideLabel), 'reader', false);
+    sideLabelMesh.rotation.y = Math.PI / 2;
+    sideLabelMesh.rotation.z = Math.PI / 2;
+    sideLabelMesh.position.set(7.1, 0.8, 2.75);
+    readerGroup.add(sideLabelMesh);
+
+    const rfidGndScrew = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.25, 16), matStainless), 'reader', false);
+    rfidGndScrew.rotation.z = Math.PI / 2;
+    rfidGndScrew.position.set(7.1, -5.3, 2.65);
+    readerGroup.add(rfidGndScrew);
+
+    // 6) Centered Bottom M12 Threaded Barrel (protruding ~11.5 mm) + 4 Gold Pins
+    const m12Barrel = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.15, 24), matBrassNickel), 'reader', false);
+    m12Barrel.position.set(0, -7.58, 2.85);
+    readerGroup.add(m12Barrel);
+
+    const m12Insulator = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.2, 16), matCharcoalBase), 'reader', false);
+    m12Insulator.position.set(0, -8.12, 2.85);
+    readerGroup.add(m12Insulator);
+
+    [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].forEach(([px, pz]) => {
+      const pin = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.35, 8), matGoldPin), 'reader', false);
+      pin.position.set(px, -8.2, 2.85 + pz);
+      readerGroup.add(pin);
+    });
+
+    // 7) 4 × M5×10 Socket Head Screws (Pos. 07) on back of mounting plate (100×100 mm)
+    [[-5.0, -5.0], [5.0, -5.0], [-5.0, 5.0], [5.0, 5.0]].forEach(([mx, my]) => {
+      const screw = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.5, 16), matStainless), 'm5screws', false);
+      screw.rotation.x = Math.PI / 2;
+      screw.position.set(mx, my, 0.22);
+      readerGroup.add(screw);
+    });
+
+    // -------------------------------------------------------------------------
+    // F. INTERNAL: NS 15 DIN RAIL & -X1 TERMINALS (Pos. 08–12)
+    // -------------------------------------------------------------------------
+    const dinRailGroup = new THREE.Group();
+    dinRailGroup.position.set(0, -5.0, -8.45);
+
+    const railBase = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.5, 0.55), matZincSteel), 'dinrail', false);
+    railBase.position.z = 0.28;
+    dinRailGroup.add(railBase);
+
+    // 2× M4×10 Pan Head Screws (Pos. 12) at ±12.5 mm
+    [-1.25, 1.25].forEach(sx => {
+      const s4 = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.35, 12), matStainless), 'm4screws', false);
+      s4.rotation.x = Math.PI / 2;
+      s4.position.set(sx, 0, 0.65);
+      dinRailGroup.add(s4);
+    });
+
+    // 2× ZEW 15 End Brackets (Pos. 11)
+    [-2.0, 2.0].forEach(bx => {
+      const brk = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.62, 2.7, 2.6), matTerminalBeige), 'endbrackets', false);
+      brk.position.set(bx, 0, 1.55);
+      dinRailGroup.add(brk);
+    });
+
+    // End Plate (Pos. 10)
+    const endPlate = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.55, 2.45), matTerminalGrey), 'endplate', false);
+    endPlate.position.set(1.55, 0, 1.48);
+    dinRailGroup.add(endPlate);
+
+    // 5× Weidmüller AKZ 2.5 Screw Terminals (Pos. 09: 1, 2, 3, 4, SH)
+    for (let i = 0; i < 5; i++) {
+      const tx = -1.25 + i * 0.56;
+      const term = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.52, 2.5, 2.4), matTerminalBeige), 'terminals', false);
+      term.position.set(tx, 0, 1.45);
+      dinRailGroup.add(term);
+
+      const scr = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.15, 10), matBrassNickel), 'terminals', false);
+      scr.rotation.x = Math.PI / 2;
+      scr.position.set(tx, 0.6, 2.68);
+      dinRailGroup.add(scr);
+    }
+    internalStaticGroup.add(dinRailGroup);
+
+    // -------------------------------------------------------------------------
+    // G. INTERNAL: ANGLED M12 CORDSET V1-W-2M-PUR-ABG (Pos. 06) + COLORED LEADS
+    // -------------------------------------------------------------------------
+    const m12Coupling = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.85, 16), matBrassNickel), 'cable', false);
+    m12Coupling.position.set(0, -8.35, 2.85);
+    internalStaticGroup.add(m12Coupling);
+
+    const m12Elbow = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.45, 2.1), matCharcoalBase), 'cable', false);
+    m12Elbow.position.set(0, -9.2, 2.25);
+    internalStaticGroup.add(m12Elbow);
+
+    const cableCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -9.2, 1.3),
+      new THREE.Vector3(0, -9.5, -1.8),
+      new THREE.Vector3(0, -8.6, -4.8),
+      new THREE.Vector3(0, -7.2, -6.4)
+    ]);
+    internalStaticGroup.add(registerMesh(new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 32, 0.28, 12, false), matCablePur), 'cable', false));
+
+    // Individual stripped color-coded leads: BN(1), WH(2), BU(3), BK(4), SH(5)
+    [0x7c3f1d, 0xf8fafc, 0x2563eb, 0x1e293b, 0x94a3b8].forEach((hex, idx) => {
+      const tx = -1.25 + idx * 0.56;
+      const leadCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -7.2, -6.4),
+        new THREE.Vector3(tx * 0.65, -6.5, -6.85),
+        new THREE.Vector3(tx, -5.8, -6.95)
+      ]);
+      const lMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.48 });
+      internalStaticGroup.add(registerMesh(new THREE.Mesh(new THREE.TubeGeometry(leadCurve, 12, 0.085, 8, false), lMat), 'cable', false));
+    });
+
+    // =========================================================================
+    // 6. 3D DIMENSION OVERLAYS
+    // =========================================================================
+    const dimsGroup = new THREE.Group();
+    dimsGroup.visible = false;
+    scene.add(dimsGroup);
+
+    const dimLineMat = new THREE.LineBasicMaterial({ color: 0x00A587 });
+    const dimSpecs = [
+      { p1: new THREE.Vector3(-13.0, 17.8, 0), p2: new THREE.Vector3(13.0, 17.8, 0), text: '260 mm (W)' },
+      { p1: new THREE.Vector3(16.8, 15.7, 0), p2: new THREE.Vector3(16.8, -17.8, 0), text: '335 mm (H)' },
+      { p1: new THREE.Vector3(-16.5, -13.5, -9.65), p2: new THREE.Vector3(-16.5, -13.5, 9.65), text: '193 mm (D)' },
+      { p1: new THREE.Vector3(0, 11.2, -8.45), p2: new THREE.Vector3(0, 11.2, 0.45), text: '89 mm (Standoff)' },
+      { p1: new THREE.Vector3(-7.0, 8.6, 5.71), p2: new THREE.Vector3(7.0, 8.6, 5.71), text: '140 mm (RFID)' }
+    ];
+
+    const dimLabelElements = [];
+    const dimLabelsContainer = document.getElementById('dim-labels-container');
+    dimSpecs.forEach(spec => {
+      dimsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([spec.p1, spec.p2]), dimLineMat));
+      [spec.p1, spec.p2].forEach(pt => {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), new THREE.MeshBasicMaterial({ color: 0x00A587 }));
+        dot.position.copy(pt);
+        dimsGroup.add(dot);
+      });
+      const el = document.createElement('div');
+      el.className = 'dim-label';
+      el.textContent = spec.text;
+      dimLabelsContainer.appendChild(el);
+      dimLabelElements.push({ el, mid: new THREE.Vector3().addVectors(spec.p1, spec.p2).multiplyScalar(0.5) });
+    });
+
+    // =========================================================================
+    // 7. UPGRADED VIEW MODES (Solid / Technical CAD X-Ray / Inside Only)
+    // =========================================================================
+    let currentMode = 'solid';
+    let targetExplode = 0.0;
+    let currentExplode = 0.0;
+    let liveLedsEnabled = true;
+    let showInsideBounds = false;
+    let isDarkStudio = false;
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function setViewMode(mode, notify = true) {
+      currentMode = mode;
+
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.classList.toggle('btn-active', btn.dataset.mode === mode);
+      });
+
+      document.getElementById('xray-controls').classList.toggle('hidden', mode !== 'xray');
+      document.getElementById('inside-controls').classList.toggle('hidden', mode !== 'inside');
+
+      if (mode === 'solid') {
+        externalBodyGroup.visible = true;
+        coverGroup.visible = true;
+        boundsWireframeGroup.visible = false;
+        externalHousingMeshes.forEach(m => { m.material = matHousingSolid; });
+        bezelFace.visible = true;
+        exLabel.visible = true;
+        externalWireframeLines.forEach(l => { l.visible = false; });
+        matGlass.opacity = 0.92;
+        rearRimLight.intensity = 0.9;
+        bottomBounceLight.intensity = 0.45;
+        if (notify) showToast('Mode: Solid Enclosure');
+      } else if (mode === 'xray') {
+        externalBodyGroup.visible = true;
+        coverGroup.visible = true;
+        boundsWireframeGroup.visible = false;
+        externalHousingMeshes.forEach(m => { m.material = matHousingXray; });
+        bezelFace.visible = false;
+        exLabel.visible = false;
+        externalWireframeLines.forEach(l => { l.visible = true; });
+        matGlass.opacity = 0.25;
+        rearRimLight.intensity = 1.25;
+        bottomBounceLight.intensity = 0.7;
+        if (notify) showToast('Mode: Technical CAD X-Ray — Right-click again for Inside Only');
+      } else if (mode === 'inside') {
+        externalBodyGroup.visible = false;
+        coverGroup.visible = false;
+        boundsWireframeGroup.visible = showInsideBounds;
+        rearRimLight.intensity = 1.65;
+        bottomBounceLight.intensity = 0.95;
+        if (notify) showToast('Mode: Inside Only — Right-click anywhere to restore Solid');
+      }
+    }
+
+    // X-Ray Shell Opacity Slider
+    const xraySlider = document.getElementById('xray-opacity-slider');
+    const xrayVal = document.getElementById('xray-opacity-val');
+    xraySlider.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      xrayVal.textContent = `${pct}%`;
+      matHousingXray.opacity = pct / 100;
+    });
+
+    // Inside Only Wireframe Bounds Toggle
+    const toggleBoundsBtn = document.getElementById('toggle-bounds-btn');
+    toggleBoundsBtn.addEventListener('click', () => {
+      showInsideBounds = !showInsideBounds;
+      toggleBoundsBtn.textContent = showInsideBounds ? 'ON' : 'OFF';
+      toggleBoundsBtn.classList.toggle('btn-active', showInsideBounds);
+      if (currentMode === 'inside') {
+        boundsWireframeGroup.visible = showInsideBounds;
+      }
+    });
+
+    // =========================================================================
+    // 8. RIGHT-CLICK CYCLING, HOVER TOOLTIP & BOM EMISSIVE PULSE HIGHLIGHT
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let hoveredMesh = null;
+    let pulseState = { key: null, time: 0 };
+
+    function updatePointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    // Right-Click cycles: Solid -> X-Ray -> Inside Only -> Solid
+    renderer.domElement.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+
+      if (currentMode === 'inside') {
+        setViewMode('solid');
+        return;
+      }
+
+      const hits = raycaster.intersectObjects(interactiveMeshes.filter(m => m.visible), false);
+      if (hits.length > 0) {
+        if (currentMode === 'solid') setViewMode('xray');
+        else if (currentMode === 'xray') setViewMode('inside');
+      }
+    });
+
+    const tooltip = document.getElementById('hover-tooltip');
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+
+      const candidates = (currentMode === 'xray' || currentMode === 'inside')
+        ? interactiveMeshes.filter(m => !m.userData.isExternal && m.visible)
+        : interactiveMeshes.filter(m => m.visible);
+
+      let hits = raycaster.intersectObjects(candidates, false);
+      if (hits.length === 0 && currentMode === 'xray') {
+        hits = raycaster.intersectObjects(externalHousingMeshes, false);
+      }
+
+      if (hits.length > 0) {
+        const hit = hits[0].object;
+        const bom = BOM_BY_KEY[hit.userData.bomKey];
+        if (bom) {
+          hoveredMesh = hit;
+          document.getElementById('tt-pos').textContent = `POS ${bom.pos}`;
+          document.getElementById('tt-pn').textContent = `PN ${bom.pn}`;
+          document.getElementById('tt-name').textContent = bom.name;
+          document.getElementById('tt-hint').textContent = 'Click for BOM • Right-click to cycle view';
+          tooltip.style.left = `${Math.min(e.clientX + 14, window.innerWidth - 260)}px`;
+          tooltip.style.top = `${Math.min(e.clientY + 14, window.innerHeight - 90)}px`;
+          tooltip.classList.remove('opacity-0');
+          renderer.domElement.style.cursor = 'pointer';
+          return;
+        }
+      }
+      hoveredMesh = null;
+      tooltip.classList.add('opacity-0');
+      renderer.domElement.style.cursor = 'grab';
+    });
+
+    renderer.domElement.addEventListener('click', () => {
+      if (hoveredMesh && hoveredMesh.userData.bomKey) {
+        selectBomPart(hoveredMesh.userData.bomKey, true);
+      }
+    });
+
+    function selectBomPart(key, triggerPulse = false) {
+      const bom = BOM_BY_KEY[key];
+      if (!bom) return;
+
+      document.getElementById('sel-pos').textContent = `POS ${bom.pos}`;
+      document.getElementById('sel-name').textContent = bom.name;
+      document.getElementById('sel-type').textContent = bom.type;
+      document.getElementById('sel-pn').textContent = bom.pn;
+      document.getElementById('sel-qty').textContent = bom.qty;
+      document.getElementById('sel-desc').textContent = bom.desc;
+
+      document.querySelectorAll('.bom-row').forEach(row => {
+        const active = row.dataset.key === key;
+        row.classList.toggle('bg-emerald-50', active && !isDarkStudio);
+        row.classList.toggle('border-[#00A587]', active);
+      });
+
+      if (triggerPulse) {
+        pulseState = { key, time: 1.0 };
+      }
+    }
+
+    // Populate 15-Item BOM List
+    const bomListEl = document.getElementById('content-bom');
+    BOM_ITEMS.forEach(bom => {
+      const btn = document.createElement('button');
+      btn.dataset.key = bom.key;
+      btn.className = 'bom-row w-full text-left px-2.5 py-1.5 rounded-xl border border-transparent hover:bg-slate-100/80 transition flex items-center justify-between gap-2';
+      btn.innerHTML = `
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-slate-800 truncate">${bom.name}</div>
+          <div class="font-mono-tech text-[10px] text-slate-400 truncate">${bom.type}</div>
+        </div>
+        <span class="font-mono-tech text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100/80 text-slate-600 shrink-0">${bom.pos}</span>
+      `;
+      btn.addEventListener('click', () => {
+        selectBomPart(bom.key, true);
+        const isInternal = !['enclosure', 'gland', 'seal', 'label'].includes(bom.key);
+        if (isInternal && currentMode === 'solid') {
+          setViewMode('xray');
+        }
+      });
+      bomListEl.appendChild(btn);
+    });
+    selectBomPart('reader', false);
+
+    // =========================================================================
+    // 9. CAMERA PRESETS, EXPLODE SLIDER & UI CONTROLS
+    // =========================================================================
+    let camTargetPos = null;
+    let camTargetLook = new THREE.Vector3(0, -0.5, 0);
+
+    const CAM_PRESETS = {
+      iso: { pos: new THREE.Vector3(42, 24, 48), look: new THREE.Vector3(0, -0.5, 0) },
+      front: { pos: new THREE.Vector3(0, 0, 52), look: new THREE.Vector3(0, 0, 0) },
+      side: { pos: new THREE.Vector3(52, 0, 2), look: new THREE.Vector3(0, 0, 0) },
+      rear: { pos: new THREE.Vector3(12, 6, -42), look: new THREE.Vector3(0, 0, 0) },
+      terminals: { pos: new THREE.Vector3(14, -7, -26), look: new THREE.Vector3(0, -5.5, -7) },
+      top: { pos: new THREE.Vector3(0, 58, 0.1), look: new THREE.Vector3(0, 0, 0) }
+    };
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => setViewMode(btn.dataset.mode));
+    });
+
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const preset = CAM_PRESETS[btn.dataset.cam];
+        if (preset) {
+          camTargetPos = preset.pos.clone();
+          camTargetLook = preset.look.clone();
+          if ((btn.dataset.cam === 'rear' || btn.dataset.cam === 'terminals') && currentMode === 'solid') {
+            setViewMode('inside');
+          }
+        }
+      });
+    });
+
+    controls.addEventListener('start', () => { camTargetPos = null; });
+
+    // Explode Toggle & Slider
+    const explodeSlider = document.getElementById('explode-slider');
+    const toggleExplodeBtn = document.getElementById('toggle-explode-btn');
+    explodeSlider.addEventListener('input', (e) => {
+      targetExplode = Number(e.target.value) / 100;
+    });
+    toggleExplodeBtn.addEventListener('click', () => {
+      targetExplode = targetExplode > 0.1 ? 0.0 : 1.0;
+      explodeSlider.value = Math.round(targetExplode * 100);
+    });
+
+    // Dimensions Toggle
+    const toggleDimsBtn = document.getElementById('toggle-dims-btn');
+    toggleDimsBtn.addEventListener('click', () => {
+      dimsGroup.visible = !dimsGroup.visible;
+      dimLabelsContainer.classList.toggle('hidden', !dimsGroup.visible);
+      toggleDimsBtn.classList.toggle('btn-active', dimsGroup.visible);
+    });
+
+    // Live LEDs Toggle
+    const toggleLedsBtn = document.getElementById('toggle-leds-btn');
+    toggleLedsBtn.addEventListener('click', () => {
+      liveLedsEnabled = !liveLedsEnabled;
+      toggleLedsBtn.classList.toggle('btn-active', liveLedsEnabled);
+      if (!liveLedsEnabled) {
+        ledMaterials.forEach(m => { m.emissiveIntensity = 0.05; });
+      }
+    });
+
+    // Dark / Light Studio Theme Toggle
+    document.getElementById('toggle-theme-btn').addEventListener('click', () => {
+      isDarkStudio = !isDarkStudio;
+      document.body.classList.toggle('dark-studio', isDarkStudio);
+      scene.background = new THREE.Color(isDarkStudio ? 0x0f172a : 0xF4F6F8);
+      document.getElementById('theme-icon-moon').classList.toggle('hidden', isDarkStudio);
+      document.getElementById('theme-icon-sun').classList.toggle('hidden', !isDarkStudio);
+      document.getElementById('theme-label').textContent = isDarkStudio ? 'Light Studio' : 'Dark Studio';
+      matCadWireframe.color.setHex(isDarkStudio ? 0x38bdf8 : 0x0284c7);
+      matCadWireframe.opacity = isDarkStudio ? 0.55 : 0.38;
+    });
+
+    // Inspector Collapse & Tabs
+    const inspectorPanel = document.getElementById('inspector-panel');
+    const inspectorChevron = document.getElementById('inspector-chevron');
+    let inspectorOpen = true;
+    document.getElementById('toggle-inspector-btn').addEventListener('click', () => {
+      inspectorOpen = !inspectorOpen;
+      inspectorPanel.classList.toggle('hidden', !inspectorOpen);
+      inspectorChevron.style.transform = inspectorOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+    });
+
+    const tabBom = document.getElementById('tab-bom');
+    const tabWiring = document.getElementById('tab-wiring');
+    const contentBom = document.getElementById('content-bom');
+    const contentWiring = document.getElementById('content-wiring');
+
+    tabBom.addEventListener('click', () => {
+      contentBom.classList.remove('hidden');
+      contentWiring.classList.add('hidden');
+      tabBom.classList.add('text-[#00A587]', 'border-b-2', 'border-[#00A587]', 'bg-white/60');
+      tabBom.classList.remove('text-slate-500');
+      tabWiring.classList.remove('text-[#00A587]', 'border-b-2', 'border-[#00A587]', 'bg-white/60');
+      tabWiring.classList.add('text-slate-500');
+    });
+
+    tabWiring.addEventListener('click', () => {
+      contentWiring.classList.remove('hidden');
+      contentBom.classList.add('hidden');
+      tabWiring.classList.add('text-[#00A587]', 'border-b-2', 'border-[#00A587]', 'bg-white/60');
+      tabWiring.classList.remove('text-slate-500');
+      tabBom.classList.remove('text-[#00A587]', 'border-b-2', 'border-[#00A587]', 'bg-white/60');
+      tabBom.classList.add('text-slate-500');
+    });
+
+    // =========================================================================
+    // 10. ANIMATION LOOP & RESIZE HANDLER
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // Animate Live LEDs on IUH1-F720-V1-FR1-01
+      if (liveLedsEnabled) {
+        ledMaterials[0].emissiveIntensity = 1.25; // Steady Green Power
+        ledMaterials[1].emissiveIntensity = 0.35 + 0.85 * Math.pow(0.5 + 0.5 * Math.sin(t * 5.0), 2); // Pulsing Amber Data
+        ledMaterials[2].emissiveIntensity = 0.4 + 0.8 * (0.5 + 0.5 * Math.sin(t * 2.6 + 1.2)); // Gently Pulsing Blue RF
+        ledMaterials[3].emissiveIntensity = 0.2;
+      }
+
+      // Smooth Exploded Stack Animation
+      if (Math.abs(currentExplode - targetExplode) > 0.002) {
+        currentExplode += (targetExplode - currentExplode) * 0.12;
+        coverGroup.position.z = currentExplode * 18.0;
+        readerGroup.position.z = currentExplode * 10.5;
+        plateGroup.position.z = currentExplode * 4.5;
+        studsGroup.position.z = currentExplode * 1.5;
+      }
+
+      // Emissive Pulse Highlight for Selected BOM Part
+      if (pulseState.key && pulseState.time > 0) {
+        pulseState.time = Math.max(0, pulseState.time - 0.025);
+        const glow = Math.sin(pulseState.time * Math.PI) * 0.65;
+        (meshesByBomKey[pulseState.key] || []).forEach(mesh => {
+          if (mesh.material && mesh.material.emissive && !ledMaterials.includes(mesh.material)) {
+            mesh.material.emissive.setHex(0x00A587);
+            mesh.material.emissiveIntensity = glow;
+          }
+        });
+      }
+
+      // Smooth Camera Preset Transition
+      if (camTargetPos) {
+        camera.position.lerp(camTargetPos, 0.1);
+        controls.target.lerp(camTargetLook, 0.1);
+        if (camera.position.distanceTo(camTargetPos) < 0.15) {
+          camTargetPos = null;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      // Update 3D Dimension Labels
+      if (dimsGroup.visible) {
+        dimLabelElements.forEach(item => {
+          const v = item.mid.clone().project(camera);
+          item.el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+          item.el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+        });
+      }
+    }
+
+    window.onload = () => {
+      animate();
+    };
+  </script>
+</body>
+</html>
