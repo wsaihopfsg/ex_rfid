@@ -1,0 +1,1929 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GUBW1.D.CP.IQH3-FP-V1 — 3D CAD Viewer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230d9488'/><text x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold' font-size='13'>P+F</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+    /* Glassmorphic HUD */
+    .hud-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      color: #e2e8f0;
+    }
+    body.light-theme .hud-panel {
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      color: #0f172a;
+    }
+
+    .hud-btn {
+      transition: all 0.16s ease;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(30, 41, 59, 0.65);
+      color: #cbd5e1;
+    }
+    .hud-btn:hover { background: rgba(51, 65, 85, 0.9); color: #fff; border-color: rgba(56, 189, 248, 0.5); }
+    .hud-btn.active { background: rgba(14, 165, 233, 0.24); border-color: #38bdf8; color: #7dd3fc; }
+
+    body.light-theme .hud-btn {
+      background: rgba(241, 245, 249, 0.85);
+      border-color: rgba(15, 23, 42, 0.12);
+      color: #334155;
+    }
+    body.light-theme .hud-btn:hover { background: #e2e8f0; color: #0f172a; border-color: rgba(2, 132, 199, 0.5); }
+    body.light-theme .hud-btn.active { background: rgba(2, 132, 199, 0.15); border-color: #0284c7; color: #0369a1; }
+
+    /* Custom range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.35);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+    }
+    body.light-theme input[type="range"]::-webkit-slider-thumb {
+      background: #0284c7;
+      border-color: #ffffff;
+    }
+
+    /* Custom scrollbar */
+    .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+
+    /* 3D Dimension Labels */
+    #dim-overlay { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
+    .dim-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+      background: rgba(15, 23, 42, 0.88);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+    body.light-theme .dim-tag {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0369a1;
+      border-color: rgba(2, 132, 199, 0.55);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+    }
+
+    /* Toast */
+    #mode-toast {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 40;
+    }
+    #mode-toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Hover Tooltip */
+    #hover-tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      transform: translate(14px, 14px);
+    }
+    #hover-tooltip.visible { opacity: 1; }
+
+    /* Drawer transition */
+    #bom-drawer { transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    #bom-drawer.collapsed { transform: translateX(calc(100% + 16px)); }
+
+    .bom-row { transition: background 0.15s ease, border-color 0.15s ease; }
+    .bom-row:hover { background: rgba(56, 189, 248, 0.12); }
+    .bom-row.selected { background: rgba(56, 189, 248, 0.22); border-left-color: #38bdf8 !important; }
+    body.light-theme .bom-row:hover { background: rgba(2, 132, 199, 0.08); }
+    body.light-theme .bom-row.selected { background: rgba(2, 132, 199, 0.16); border-left-color: #0284c7 !important; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased">
+  <div id="canvas-container"></div>
+  <div id="dim-overlay"></div>
+
+  <!-- Top-Left Title & Spec Header -->
+  <header class="hud-panel fixed top-3.5 left-3.5 z-20 rounded-xl px-4 py-2.5 max-w-xl pointer-events-auto">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-teal-600 flex items-center justify-center font-bold text-white text-xs tracking-tight shrink-0 shadow-inner">
+        P+F
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-bold tracking-tight truncate">GUBW1.D.CP.IQH3-FP-V1</h1>
+          <span class="px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 shrink-0">Ex db IIC T6</span>
+        </div>
+        <p class="text-[11px] opacity-75 truncate font-mono">
+          PN 70216352 · Flameproof HF RFID · 204×278×134 mm · IP66
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Top-Left Subtle Controls Hint -->
+  <div class="fixed top-[72px] left-4 z-10 hidden md:flex items-center gap-2 text-[10.5px] font-mono opacity-55 pointer-events-none">
+    <span>LMB Orbit</span>·<span>Scroll Zoom</span>·<span>RMB Cycle View</span>·<span>Click Part</span>
+  </div>
+
+  <!-- Floating Mode Toast -->
+  <div id="mode-toast" class="hud-panel rounded-full px-4 py-1.5 text-xs font-medium flex items-center gap-2">
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-sky-400"></span>
+    <span id="toast-text">View Mode: Solid</span>
+  </div>
+
+  <!-- Hover Tooltip -->
+  <div id="hover-tooltip" class="hud-panel rounded-lg px-2.5 py-1.5 text-xs max-w-[260px]">
+    <div class="flex items-center gap-1.5">
+      <span id="tt-pos" class="font-mono font-bold text-sky-400 text-[11px]">Pos 05</span>
+      <span id="tt-pn" class="font-mono opacity-70 text-[10px]">70134030</span>
+    </div>
+    <div id="tt-name" class="font-medium leading-tight mt-0.5">RFID reader</div>
+  </div>
+
+  <!-- Top-Right Quick Actions & Drawer Toggle -->
+  <div class="fixed top-3.5 right-3.5 z-30 flex items-center gap-2">
+    <button id="btn-theme" class="hud-panel hud-btn rounded-lg px-2.5 py-2 text-xs font-medium flex items-center gap-1.5" title="Toggle Dark / Light Studio">
+      <svg id="icon-sun" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      <svg id="icon-moon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <span id="theme-label">Dark</span>
+    </button>
+    <button id="btn-drawer-toggle" class="hud-panel hud-btn active rounded-lg px-3 py-2 text-xs font-semibold flex items-center gap-1.5">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span>BOM &amp; Wiring</span>
+    </button>
+  </div>
+
+  <!-- Right Collapsible BOM & Wiring Inspector Drawer -->
+  <aside id="bom-drawer" class="hud-panel fixed top-16 right-3.5 bottom-20 w-[340px] max-w-[calc(100vw-28px)] z-20 rounded-xl flex flex-col overflow-hidden">
+    <!-- Tabs -->
+    <div class="flex border-b border-slate-500/20 text-xs font-semibold shrink-0">
+      <button id="tab-bom" class="flex-1 py-2.5 text-center border-b-2 border-sky-400 text-sky-400 transition">
+        Bill of Material <span class="font-mono text-[10px] opacity-75">(20)</span>
+      </button>
+      <button id="tab-wiring" class="flex-1 py-2.5 text-center border-b-2 border-transparent opacity-70 hover:opacity-100 transition">
+        Wiring (-X1)
+      </button>
+      <button id="tab-specs" class="flex-1 py-2.5 text-center border-b-2 border-transparent opacity-70 hover:opacity-100 transition">
+        Ex Specs
+      </button>
+    </div>
+
+    <!-- Selected Part Detail Banner -->
+    <div id="selected-detail" class="hidden px-3.5 py-2.5 bg-sky-500/10 border-b border-sky-500/25 text-xs shrink-0">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span id="sel-pos" class="font-mono font-bold text-sky-400">Pos 05</span>
+            <span id="sel-qty" class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-500/20">Qty 1</span>
+            <span id="sel-pn" class="font-mono text-[10px] opacity-75">PN 70134030</span>
+          </div>
+          <div id="sel-type" class="font-mono text-[11px] font-semibold mt-0.5 break-all">IQH3-FP-V1</div>
+          <div id="sel-desc" class="text-[11px] opacity-80 mt-0.5">RFID reader</div>
+          <div id="sel-mfg" class="text-[10px] opacity-60 mt-0.5">Pepperl+Fuchs SE</div>
+        </div>
+        <button id="btn-clear-sel" class="opacity-60 hover:opacity-100 text-sm leading-none px-1" title="Clear selection">&times;</button>
+      </div>
+    </div>
+
+    <!-- Tab Content: BOM -->
+    <div id="panel-bom" class="flex-1 overflow-y-auto custom-scroll divide-y divide-slate-500/15"></div>
+
+    <!-- Tab Content: Wiring -->
+    <div id="panel-wiring" class="hidden flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 text-xs">
+      <div class="rounded-lg bg-slate-500/10 p-2.5 border border-slate-500/20">
+        <div class="font-mono text-[11px] font-semibold text-sky-400">IQH3-FP-V1 &rarr; -X1 (Vertical Rail)</div>
+        <div class="text-[11px] opacity-75 mt-0.5">Cordset: <span class="font-mono">V1-W-2M-PUR-ABG</span> (M12 4-pin angled A-coded, shielded grey PUR)</div>
+        <div class="text-[11px] opacity-75">Supply: <span class="font-mono">24 Vdc nom (30 Vdc max, 2 A)</span></div>
+      </div>
+
+      <table class="w-full text-left border-collapse text-[11px]">
+        <thead>
+          <tr class="border-b border-slate-500/25 opacity-70 font-mono text-[10px]">
+            <th class="py-1.5 pr-1">M12</th>
+            <th class="py-1.5 px-1">Sig</th>
+            <th class="py-1.5 px-1">Wire Color</th>
+            <th class="py-1.5 pl-1 text-right">Terminal</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-500/15 font-mono">
+          <tr>
+            <td class="py-2 pr-1">Pin 1</td>
+            <td class="py-2 px-1 font-bold text-rose-400">+</td>
+            <td class="py-2 px-1 flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block border border-white/25" style="background:#7A421D"></span>BN (Brown)</td>
+            <td class="py-2 pl-1 text-right font-semibold">-X1 : 1</td>
+          </tr>
+          <tr>
+            <td class="py-2 pr-1">Pin 2</td>
+            <td class="py-2 px-1 font-bold text-amber-400">A</td>
+            <td class="py-2 px-1 flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block border border-slate-400" style="background:#F8FAFC"></span>WH (White)</td>
+            <td class="py-2 pl-1 text-right font-semibold">-X1 : 2</td>
+          </tr>
+          <tr>
+            <td class="py-2 pr-1">Pin 3</td>
+            <td class="py-2 px-1 font-bold text-sky-400">-</td>
+            <td class="py-2 px-1 flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block border border-white/25" style="background:#2563EB"></span>BU (Blue)</td>
+            <td class="py-2 pl-1 text-right font-semibold">-X1 : 3</td>
+          </tr>
+          <tr>
+            <td class="py-2 pr-1">Pin 4</td>
+            <td class="py-2 px-1 font-bold text-emerald-400">B</td>
+            <td class="py-2 px-1 flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block border border-slate-500" style="background:#1E293B"></span>BK (Black)</td>
+            <td class="py-2 pl-1 text-right font-semibold">-X1 : 4</td>
+          </tr>
+          <tr>
+            <td class="py-2 pr-1">Pin 5</td>
+            <td class="py-2 px-1 font-bold text-slate-400">SH</td>
+            <td class="py-2 px-1 flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block border border-slate-400" style="background:repeating-linear-gradient(45deg,#94a3b8,#94a3b8 2px,#e2e8f0 2px,#e2e8f0 4px)"></span>Shield Braid</td>
+            <td class="py-2 pl-1 text-right font-semibold">-X1 : SH</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <button id="btn-focus-wiring" class="w-full hud-btn rounded-lg py-2 text-xs font-semibold">
+        Focus Camera on -X1 Terminals
+      </button>
+    </div>
+
+    <!-- Tab Content: Ex Specs -->
+    <div id="panel-specs" class="hidden flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 text-xs">
+      <div class="space-y-1.5">
+        <div class="text-[10px] font-mono uppercase tracking-wider opacity-60">Ex-Relevant Data</div>
+        <div class="grid grid-cols-[105px_1fr] gap-y-1.5 text-[11px]">
+          <span class="opacity-65">ATEX Cert</span><span class="font-mono font-medium">INERIS 14 ATEX 0035X</span>
+          <span class="opacity-65">IECEx Cert</span><span class="font-mono font-medium">IECEx INE 14.0042X</span>
+          <span class="opacity-65">Group / Cat</span><span class="font-mono font-medium">II 2G / II 2D</span>
+          <span class="opacity-65">Gas Marking</span><span class="font-mono font-semibold text-amber-400">Ex db IIC T6 Gb</span>
+          <span class="opacity-65">Dust Marking</span><span class="font-mono font-semibold text-amber-400">Ex tb IIIC T85&deg;C Db IP66</span>
+          <span class="opacity-65">Ambient Temp</span><span class="font-mono">-25&deg;C to +45&deg;C (Label: -20&deg;C)</span>
+        </div>
+      </div>
+      <div class="border-t border-slate-500/20 pt-2.5 space-y-1.5">
+        <div class="text-[10px] font-mono uppercase tracking-wider opacity-60">Mechanical &amp; Electrical</div>
+        <div class="grid grid-cols-[105px_1fr] gap-y-1.5 text-[11px]">
+          <span class="opacity-65">Envelope</span><span class="font-mono">204 &times; 278 &times; 134 mm</span>
+          <span class="opacity-65">Mounting Lugs</span><span class="font-mono">2&times; Diagonal 178 &times; 228 (&Oslash;10)</span>
+          <span class="opacity-65">Material / Finish</span><span class="font-mono">Aluminum · RAL 7005</span>
+          <span class="opacity-65">Weight</span><span class="font-mono">Approx. 7.2 kg</span>
+          <span class="opacity-65">Protection</span><span class="font-mono">IP66</span>
+          <span class="opacity-65">Voltage / Current</span><span class="font-mono">24 Vdc (30 V max) · 2 A</span>
+          <span class="opacity-65">Max Power Loss</span><span class="font-mono">42 W (Label Pmax: 28 W)</span>
+          <span class="opacity-65">Drawing No.</span><span class="font-mono">354-3185 (10 sheets)</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Floating Control Dock -->
+  <footer class="hud-panel fixed bottom-3.5 left-1/2 -translate-x-1/2 z-20 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 max-w-[calc(100vw-24px)]">
+    <!-- Inspection Mode -->
+    <div class="flex items-center gap-1" title="Right-click canvas to cycle">
+      <button data-mode="solid" class="mode-btn hud-btn active rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">Solid</button>
+      <button data-mode="xray" class="mode-btn hud-btn rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">X-Ray</button>
+      <button data-mode="inside" class="mode-btn hud-btn rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">Inside</button>
+    </div>
+
+    <!-- Contextual Opacity / Bounds -->
+    <div id="xray-controls" class="hidden items-center gap-2 pl-1 border-l border-slate-500/25">
+      <span class="text-[10px] font-mono opacity-75">Shell</span>
+      <input id="slider-opacity" type="range" min="5" max="50" value="18" class="w-16" />
+      <span id="val-opacity" class="text-[10px] font-mono w-7 text-right">18%</span>
+    </div>
+    <div id="inside-controls" class="hidden items-center gap-1.5 pl-1 border-l border-slate-500/25">
+      <button id="btn-bounds" class="hud-btn active rounded-lg px-2 py-1 text-[10.5px] font-medium">Bounds Box</button>
+    </div>
+
+    <div class="h-5 w-px bg-slate-500/25 hidden sm:block"></div>
+
+    <!-- Exploded View -->
+    <div class="flex items-center gap-2">
+      <button id="btn-explode" class="hud-btn rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">Explode</button>
+      <input id="slider-explode" type="range" min="0" max="100" value="0" class="w-20" />
+      <span id="val-explode" class="text-[10px] font-mono w-7 text-right">0%</span>
+    </div>
+
+    <div class="h-5 w-px bg-slate-500/25 hidden md:block"></div>
+
+    <!-- Camera Presets -->
+    <div class="flex items-center gap-1">
+      <button data-cam="iso" class="cam-btn hud-btn active rounded-lg px-2 py-1.5 text-[11px] font-medium">Iso</button>
+      <button data-cam="front" class="cam-btn hud-btn rounded-lg px-2 py-1.5 text-[11px] font-medium">Front</button>
+      <button data-cam="side" class="cam-btn hud-btn rounded-lg px-2 py-1.5 text-[11px] font-medium">Side Cut</button>
+      <button data-cam="rear" class="cam-btn hud-btn rounded-lg px-2 py-1.5 text-[11px] font-medium">Rear</button>
+      <button data-cam="terminals" class="cam-btn hud-btn rounded-lg px-2 py-1.5 text-[11px] font-medium">Terminals</button>
+      <button data-cam="top" class="cam-btn hud-btn rounded-lg px-2 py-1.5 text-[11px] font-medium">Top</button>
+    </div>
+
+    <div class="h-5 w-px bg-slate-500/25 hidden md:block"></div>
+
+    <!-- Overlays -->
+    <div class="flex items-center gap-1">
+      <button id="btn-dims" class="hud-btn rounded-lg px-2.5 py-1.5 text-[11px] font-medium">3D Dims</button>
+      <button id="btn-leds" class="hud-btn active rounded-lg px-2.5 py-1.5 text-[11px] font-medium flex items-center gap-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>LEDs
+      </button>
+    </div>
+  </footer>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. BOM DATA (Sheet 10 — Drawing 354-3185, PN 70216352)
+    //    Scale: 1 Three.js unit = 10 mm
+    // =========================================================================
+    const BOM = [
+      { pos: '01', pn: '444509',      qty: 1, type: 'GUBW1.SEC.ENC.7005.66.-50.IT', mfg: 'Pepperl+Fuchs SE', desc: 'GUBW1 base enclosure (RAL 7005, drilled per Sheet 3)', internal: false },
+      { pos: '02', pn: '445898',      qty: 1, type: 'MP ZCX 0145x0150x002 GUB1/EJB2', mfg: 'Pepperl+Fuchs SE', desc: 'GUB*1 mounting plate (145×150×2 mm, customized per Sheet 4)', internal: true },
+      { pos: '03', pn: '277497',      qty: 4, type: 'SPA 10M0 M 08M0 X 05M0F 04M0M', mfg: 'ETTINGER GmbH', desc: 'M5×10 hex spacer for mounting plate fixing (05.15.101)', internal: true },
+      { pos: '04', pn: '203754',      qty: 4, type: 'SCREW PHMT05.0x010V/A4 I 7045', mfg: 'Standard ISO 7045', desc: 'M5×10 pan head screw for mounting plate fixing', internal: true },
+      { pos: '05', pn: '70134030',    qty: 1, type: 'IQH3-FP-V1', mfg: 'Pepperl+Fuchs SE', desc: 'HF RFID read/write head (80×80×40 mm, 4 corner LEDs)', internal: true },
+      { pos: '06', pn: '240005-0001', qty: 1, type: 'V1-W-2M-PUR-ABG', mfg: 'Pepperl+Fuchs SE', desc: 'Female cordset M12 angled A-coded 4-pin, grey PUR shielded', internal: true },
+      { pos: '07', pn: '70212713',    qty: 1, type: 'MP ZCS 0105X0080X0002-IQH3FPV1', mfg: 'Pepperl+Fuchs SE', desc: 'Mounting bracket for IQH3-FP-V1 RFID reader (105×80×2 mm)', internal: true },
+      { pos: '08', pn: '565627',      qty: 4, type: 'SCREW YIMT05.0X016V/A4 I 4762', mfg: 'Standard ISO 4762', desc: 'M5×16 socket head screw for IQH3 fixing on bracket', internal: true },
+      { pos: '09', pn: '203758',      qty: 4, type: 'NUT X MT05.0 008V/A4 I 4032', mfg: 'Standard ISO 4032', desc: 'M5 hex nut for IQH3 fixing on mounting bracket', internal: true },
+      { pos: '10', pn: '70166021',    qty: 2, type: 'SCREW H MT06.0X075V/A2 DA 976', mfg: 'Standard DIN 976', desc: 'M6×75 threaded stud for IQH3 spacing (93 mm pitch)', internal: true },
+      { pos: '11', pn: '203753',      qty: 4, type: 'NUT X MT 06.0 010V/A4 I 4032', mfg: 'Standard ISO 4032', desc: 'M6 hex nut for IQH3 bracket spacing', internal: true },
+      { pos: '12', pn: '533539',      qty: 1, type: 'RAIL D S 2000X015X05 NS 15', mfg: 'Phoenix Contact GmbH & Co. KG', desc: 'NS 15 perforated DIN rail (cut to 50 mm vertical, Sheet 7)', internal: true },
+      { pos: '13', pn: '240075',      qty: 5, type: 'CLAMP S 02BG2.50S5.10WE AKZ2.5', mfg: 'Weidmüller GmbH & Co. KG', desc: 'AKZ 2,5 screw terminals (-X1: 1, 2, 3, 4, SH)', internal: true },
+      { pos: '14', pn: '240074',      qty: 1, type: 'CLAMP END PLATE BG AP AKZ2.5', mfg: 'Weidmüller GmbH & Co. KG', desc: 'AP AKZ2,5 terminal end plate', internal: true },
+      { pos: '15', pn: '241402',      qty: 2, type: 'CLAMP A END BRACKET ZEW 15', mfg: 'Weidmüller GmbH & Co. KG', desc: 'ZEW 15 terminal end bracket', internal: true },
+      { pos: '16', pn: '231653',      qty: 2, type: 'SCREW PHMT04.0x010V/A2 I 7045', mfg: 'Standard ISO 7045', desc: 'M4×10 pan head screw for DIN rail fixing', internal: true },
+      { pos: '17', pn: '213272',      qty: 2, type: 'NUT X MT04.0 007V/A2 I 4032', mfg: 'Standard ISO 4032', desc: 'M4 hex nut for DIN rail fixing', internal: true },
+      { pos: '18', pn: '70106362',    qty: 1, type: 'CG.BN.M20XS.BN.S.16', mfg: 'Pepperl+Fuchs SE', desc: 'M20 nickel-plated brass cable gland (non-armored)', internal: false },
+      { pos: '19', pn: '272974',      qty: 1, type: 'SEAL M20 FI', mfg: 'Pepperl+Fuchs SE', desc: 'M20 sealing washer for cable gland', internal: false },
+      { pos: '20', pn: '445520',      qty: 1, type: 'ETIC. H.B. 80x50 x CAB A4+', mfg: 'Pepperl+Fuchs SE', desc: 'Ex/ATEX/IECEx certification label (Doc 360-7278)', internal: false },
+    ];
+    const BOM_MAP = Object.fromEntries(BOM.map(b => [b.pos, b]));
+
+    // =========================================================================
+    // 2. RENDERER, SCENE, CAMERA & STUDIO LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.2, 400);
+    camera.position.set(27, 18, 35);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.minDistance = 10;
+    controls.maxDistance = 115;
+    controls.target.set(0, -0.6, 0);
+    controls.update();
+
+    // Multi-directional 360° Studio Lighting Rig
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+    keyLight.position.set(24, 30, 28);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 5;
+    keyLight.shadow.camera.far = 110;
+    const sc = 26;
+    keyLight.shadow.camera.left = -sc;
+    keyLight.shadow.camera.right = sc;
+    keyLight.shadow.camera.top = sc;
+    keyLight.shadow.camera.bottom = -sc;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.85);
+    fillLight.position.set(-28, 14, 18);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xe0f2fe, 1.05);
+    rimLight.position.set(-12, 18, -30);
+    scene.add(rimLight);
+
+    const rearDetailLight = new THREE.DirectionalLight(0xf8fafc, 0.55);
+    rearDetailLight.position.set(14, -6, -28);
+    scene.add(rearDetailLight);
+
+    const bounceLight = new THREE.DirectionalLight(0x94a3b8, 0.45);
+    bounceLight.position.set(0, -28, 8);
+    scene.add(bounceLight);
+
+    // Subtle Studio Floor Shadow Catcher & Grid
+    const floorY = -15.8; // just below bottom of M20 cable gland (-15.1)
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(120, 120),
+      new THREE.ShadowMaterial({ opacity: 0.28 })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = floorY;
+    shadowPlane.receiveShadow = true;
+    scene.add(shadowPlane);
+
+    const gridHelper = new THREE.GridHelper(80, 28, 0x334155, 0x1e293b);
+    gridHelper.position.y = floorY + 0.01;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.42;
+    scene.add(gridHelper);
+
+    // =========================================================================
+    // 3. PROCEDURAL CANVAS TEXTURES (Zero External Image Dependencies)
+    // =========================================================================
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+    function makeCanvasTex(w, h, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function drawDataMatrix(ctx, x, y, size, seed = 70216352) {
+      const cells = 14;
+      const cell = size / cells;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, y, size, size);
+      ctx.fillStyle = '#0a0a0a';
+      let s = seed;
+      const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return (s >>> 24) / 255; };
+      for (let r = 0; r < cells; r++) {
+        for (let col = 0; col < cells; col++) {
+          let fill = false;
+          if (col === 0 || r === cells - 1) fill = true;
+          else if (r === 0) fill = (col % 2 === 0);
+          else if (col === cells - 1) fill = (r % 2 === 1);
+          else fill = rand() > 0.48;
+          if (fill) ctx.fillRect(x + col * cell, y + r * cell, Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+    }
+
+    function drawPFEmblem(ctx, x, y, size, bg = '#0f172a', fg = '#ffffff') {
+      ctx.fillStyle = bg;
+      ctx.fillRect(x, y, size, size);
+      ctx.fillStyle = fg;
+      ctx.font = `900 ${Math.round(size * 0.56)}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('f', x + size * 0.52, y + size * 0.30);
+      ctx.fillRect(x + size * 0.22, y + size * 0.44, size * 0.56, Math.max(2, size * 0.06));
+      ctx.font = `900 ${Math.round(size * 0.54)}px Inter, sans-serif`;
+      ctx.fillText('P', x + size * 0.50, y + size * 0.76);
+    }
+
+    // 3A. Pos 20 — 80×50 mm Certification Label (Exact layout from IQH3-FP-V1-EX GUBW1 Label.jpg)
+    const certLabelTex = makeCanvasTex(1600, 1000, (ctx, w, h) => {
+      ctx.fillStyle = '#f3f4f6';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(10, 10, w - 20, h - 20);
+
+      // Top brand block
+      drawPFEmblem(ctx, 48, 42, 106, '#09090b', '#f8fafc');
+      ctx.fillStyle = '#09090b';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '900 84px Inter, sans-serif';
+      ctx.fillText('PEPPERL+FUCHS', 172, 134);
+
+      ctx.font = '700 29px Inter, sans-serif';
+      ctx.fillText('68307 Mannheim, Germany', 48, 180);
+      ctx.fillText('www.pepperl-fuchs.com', 562, 180);
+
+      // Product Title
+      ctx.font = '700 35px Inter, sans-serif';
+      ctx.fillText('Flameproof enclosure', 48, 244);
+      ctx.font = '800 50px Inter, sans-serif';
+      ctx.fillText('IQH3-FP-V1-Ex GUBW1', 48, 308);
+
+      // Left column data
+      ctx.font = '700 34px Inter, sans-serif';
+      ctx.fillText('GUBW1.D.CP.IQH3-FP-V1', 48, 376);
+      ctx.fillText('Part-No.:  70216352', 48, 438);
+      ctx.fillText('Umax:  30Vdc', 48, 492);
+      ctx.fillText('Pmax:  28W', 48, 546);
+      ctx.font = '800 44px Inter, sans-serif';
+      ctx.fillText('IP 66', 48, 616);
+
+      // DataMatrix + LabelPart text
+      drawDataMatrix(ctx, 48, 650, 100, 70216352);
+      ctx.fillStyle = '#09090b';
+      ctx.font = '500 31px "JetBrains Mono", monospace';
+      ctx.fillText('70216352', 194, 690);
+      ctx.fillText('20261202-001', 194, 734);
+
+      // Right column Ex Certifications
+      const rx = 924;
+      ctx.font = '700 37px Inter, sans-serif';
+      ctx.fillText('IECEx INE14.0042X', rx, 372);
+      ctx.fillText('INERIS 14ATEX0035X', rx, 432);
+
+      // CE 2829 mark
+      ctx.save();
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(rx + 42, 506, 36, Math.PI * 0.45, Math.PI * 1.55); ctx.stroke();
+      ctx.beginPath(); ctx.arc(rx + 114, 506, 36, Math.PI * 0.45, Math.PI * 1.55); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rx + 78, 506); ctx.lineTo(rx + 108, 506); ctx.stroke();
+      ctx.restore();
+      ctx.font = '700 34px Inter, sans-serif';
+      ctx.fillText('2829', rx + 144, 544);
+
+      // Ex Hexagon
+      const hx = rx + 324, hy = 508, hr = 48;
+      ctx.save();
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        const px = hx + hr * Math.cos(a), py = hy + hr * Math.sin(a);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.font = '800 44px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Ex', hx, hy + 2);
+      ctx.restore();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '700 34px Inter, sans-serif';
+      ctx.fillText('II 2 G', rx + 394, 494);
+      ctx.fillText('II 2 D', rx + 394, 544);
+
+      ctx.font = '700 37px Inter, sans-serif';
+      ctx.fillText('Ex db IIC T6 Gb', rx, 656);
+      ctx.fillText('Ex tb IIIC T85°C Db', rx, 708);
+      ctx.fillText('Ta: -20°C to +45°C', rx, 760);
+
+      // Bottom Warning Block
+      ctx.font = '900 46px Inter, sans-serif';
+      ctx.fillText('WARNING!', 48, 804);
+      ctx.font = '800 33px Inter, sans-serif';
+      ctx.fillText('DO NOT OPEN WHEN AN EXPLOSIVE ATMOSPHERE IS PRESENT', 48, 854);
+      ctx.fillText('POTENTIAL ELECTROSTATIC CHARGING HAZARD-SEE INSTRUCTION', 48, 898);
+      ctx.font = '700 34px Inter, sans-serif';
+      ctx.fillText('2026/12', 48, 954);
+      ctx.fillText('Pepperl+Fuchs SE', 808, 954);
+    });
+
+    // 3B. IQH3-FP-V1 Front Teal Faceplate (Exact graphics from IQH3-FP-V1_photo.png)
+    const rfidFrontTex = makeCanvasTex(1024, 1024, (ctx, w, h) => {
+      // Pepperl+Fuchs signature teal housing
+      ctx.fillStyle = '#0e9b8a';
+      ctx.fillRect(0, 0, w, h);
+
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, 'rgba(255,255,255,0.06)');
+      g.addColorStop(1, 'rgba(0,0,0,0.08)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      // Pepperl+Fuchs Logo & Text (top-center)
+      drawPFEmblem(ctx, 118, 178, 84, '#081513', '#0e9b8a');
+      ctx.fillStyle = '#081513';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '900 72px Inter, sans-serif';
+      ctx.fillText('PEPPERL+FUCHS', 216, 250);
+
+      ctx.font = '600 24px Inter, sans-serif';
+      ctx.fillText('68307 Mannheim, Germany', 118, 294);
+      ctx.fillText('www.pepperl-fuchs.com', 548, 294);
+
+      // Middle-left product identification (IQH3-FP-V1 / Part No. 70134030)
+      ctx.font = '700 58px Inter, sans-serif';
+      ctx.fillText('IQH3-FP-V1', 120, 650);
+      ctx.font = '500 40px Inter, sans-serif';
+      ctx.fillText('Part No. 70134030', 120, 712);
+
+      // RFID Square + Antenna Waves Icon (mid-right)
+      ctx.save();
+      ctx.strokeStyle = '#081513';
+      ctx.fillStyle = '#081513';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.roundRect(620, 446, 138, 116, 18);
+      ctx.stroke();
+      ctx.font = '800 38px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('RFID', 689, 506);
+      for (let i = 1; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.arc(760, 504, 22 + i * 20, -Math.PI * 0.35, Math.PI * 0.35);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    // 3C. Vertical Terminal Marker Strip (-X1: 1, 2, 3, 4, SH from top to bottom per Sheet 7)
+    const termMarkerTex = makeCanvasTex(128, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      const labels = ['1', '2', '3', '4', 'SH'];
+      const ch = h / labels.length;
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 44px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      labels.forEach((lbl, i) => {
+        ctx.strokeRect(0, i * ch, w, ch);
+        ctx.fillText(lbl, w / 2, i * ch + ch / 2 + 2);
+      });
+    });
+
+    // =========================================================================
+    // 4. SHARED MATERIALS & PART REGISTRATION
+    // =========================================================================
+    const partRegistry = {};
+    const shellMeshes = [];
+    const shellEdges = [];
+    const raycastTargets = [];
+
+    function registerPart(pos, obj) {
+      if (!partRegistry[pos]) partRegistry[pos] = { meshes: [] };
+      obj.traverse(child => {
+        if (child.isMesh) {
+          child.userData.pos = pos;
+          partRegistry[pos].meshes.push(child);
+          raycastTargets.push(child);
+        }
+      });
+    }
+
+    const matShellSolid = new THREE.MeshStandardMaterial({
+      color: 0x6c706f, // RAL 7005 Mouse Grey
+      roughness: 0.56,
+      metalness: 0.28,
+    });
+    const matShellXray = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      roughness: 0.35,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const matGlassSolid = new THREE.MeshPhysicalMaterial({
+      color: 0xdbeafe,
+      roughness: 0.06,
+      metalness: 0.14,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    });
+    const matGlassXray = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.10,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const matEdgeCyan = new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.55,
+    });
+
+    const matGalvSteel   = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.36, metalness: 0.82 });
+    const matStainless   = new THREE.MeshStandardMaterial({ color: 0xd4dae0, roughness: 0.28, metalness: 0.88 });
+    const matNickelBrass = new THREE.MeshStandardMaterial({ color: 0xc9cfd4, roughness: 0.24, metalness: 0.90 });
+    const matBrass       = new THREE.MeshStandardMaterial({ color: 0xd4a94a, roughness: 0.32, metalness: 0.86 });
+    const matBlackEPDM   = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.82, metalness: 0.05 });
+    const matTealHousing = new THREE.MeshStandardMaterial({ color: 0x0e9b8a, roughness: 0.38, metalness: 0.08 });
+    const matPurGrey     = new THREE.MeshStandardMaterial({ color: 0x7c8590, roughness: 0.65, metalness: 0.05 });
+    const matAkzBeige    = new THREE.MeshStandardMaterial({ color: 0xd9cbb3, roughness: 0.62, metalness: 0.05 });
+    const matZewGrey     = new THREE.MeshStandardMaterial({ color: 0xc8bfa8, roughness: 0.65, metalness: 0.05 });
+    const matDinRail     = new THREE.MeshStandardMaterial({ color: 0xcbd2d9, roughness: 0.35, metalness: 0.80 });
+
+    function addShellMesh(mesh, solidMat, xrayMat, addEdge = true, edgeAngle = 24) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.solidMat = solidMat;
+      mesh.userData.xrayMat = xrayMat;
+      shellMeshes.push(mesh);
+      if (addEdge) {
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, edgeAngle), matEdgeCyan);
+        edges.visible = false;
+        mesh.add(edges);
+        shellEdges.push(edges);
+      }
+      return mesh;
+    }
+
+    // =========================================================================
+    // 5. GEOMETRY CONSTRUCTION (1 unit = 10 mm)
+    //    Local assemblyRoot coordinates:
+    //      z = 0.0  -> Rear mounting plane (0 mm)
+    //      z = 13.4 -> Frontmost window cover face (134 mm)
+    //      x = 0, y = 0 -> Center of enclosure & circular window
+    // =========================================================================
+    const assemblyRoot = new THREE.Group();
+    assemblyRoot.position.set(0, 0, -6.7); // center 134 mm depth around world z = 0
+    scene.add(assemblyRoot);
+
+    // Sub-groups for Exploded Assembly animation
+    const grpBaseEnclosure = new THREE.Group(); // Pos 01 (base box + 2 diagonal lugs)
+    const grpLidCover      = new THREE.Group(); // Pos 01 (threaded window cover — unscrews!)
+    const grpRearPlate     = new THREE.Group(); // Pos 02, 03, 04 (GUB1 rear plate + M5 spacers/screws)
+    const grpTerminals     = new THREE.Group(); // Pos 12, 13, 14, 15, 16, 17 (vertical NS 15 + AKZ 2.5)
+    const grpStuds         = new THREE.Group(); // Pos 10 + rear M6 nuts (Pos 11)
+    const grpRfidBracket   = new THREE.Group(); // Pos 07 + front M6 nuts (Pos 11) + M5 hardware (08, 09)
+    const grpRfidReader    = new THREE.Group(); // Pos 05 (IQH3-FP-V1)
+    const grpCableHarness  = new THREE.Group(); // Pos 06 (M12 angled cordset + pigtails)
+    const grpCableGland    = new THREE.Group(); // Pos 18, 19
+    const grpCertLabel     = new THREE.Group(); // Pos 20
+
+    assemblyRoot.add(
+      grpBaseEnclosure, grpLidCover, grpRearPlate, grpTerminals, grpStuds,
+      grpRfidBracket, grpRfidReader, grpCableHarness, grpCableGland, grpCertLabel
+    );
+
+    function roundedRectShape(w, h, r) {
+      const s = new THREE.Shape();
+      const x = -w / 2, y = -h / 2;
+      s.moveTo(x + r, y);
+      s.lineTo(x + w - r, y);
+      s.quadraticCurveTo(x + w, y, x + w, y + r);
+      s.lineTo(x + w, y + h - r);
+      s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      s.lineTo(x + r, y + h);
+      s.quadraticCurveTo(x, y + h, x, y + h - r);
+      s.lineTo(x, y + r);
+      s.quadraticCurveTo(x, y, x + r, y);
+      return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5.1 POS 01 — GUBW1 BASE ENCLOSURE (204 W × 204 H body, 254 H w/ 2 diagonal lugs)
+    //     Rear wall thickness: 14 mm (z = 0..1.4)
+    //     Hollow cavity up to z = 10.6 with threaded circular collar
+    // -------------------------------------------------------------------------
+    {
+      // Rear solid wall (204 × 204 × 14 mm)
+      const backGeo = new THREE.ExtrudeGeometry(roundedRectShape(20.4, 20.4, 1.5), {
+        depth: 1.4, bevelEnabled: true, bevelThickness: 0.20, bevelSize: 0.20, bevelSegments: 3
+      });
+      const backMesh = addShellMesh(new THREE.Mesh(backGeo, matShellSolid), matShellSolid, matShellXray);
+      backMesh.position.z = 0.0;
+      grpBaseEnclosure.add(backMesh);
+
+      // Hollow perimeter walls (outer 204×204, inner cavity 176×176, depth 84 mm: z = 1.4..9.8)
+      const wallShape = roundedRectShape(20.4, 20.4, 1.5);
+      const cavityPath = new THREE.Path();
+      const cw = 17.6, ch = 17.6, cr = 1.2;
+      cavityPath.moveTo(-cw / 2 + cr, -ch / 2);
+      cavityPath.lineTo(cw / 2 - cr, -ch / 2);
+      cavityPath.quadraticCurveTo(cw / 2, -ch / 2, cw / 2, -ch / 2 + cr);
+      cavityPath.lineTo(cw / 2, ch / 2 - cr);
+      cavityPath.quadraticCurveTo(cw / 2, ch / 2, cw / 2 - cr, ch / 2);
+      cavityPath.lineTo(-cw / 2 + cr, ch / 2);
+      cavityPath.quadraticCurveTo(-cw / 2, ch / 2, -cw / 2, ch / 2 - cr);
+      cavityPath.lineTo(-cw / 2, -ch / 2 + cr);
+      cavityPath.quadraticCurveTo(-cw / 2, -ch / 2, -cw / 2 + cr, -ch / 2);
+      wallShape.holes.push(cavityPath);
+
+      const wallsGeo = new THREE.ExtrudeGeometry(wallShape, {
+        depth: 8.4, bevelEnabled: true, bevelThickness: 0.22, bevelSize: 0.20, bevelSegments: 3
+      });
+      const wallsMesh = addShellMesh(new THREE.Mesh(wallsGeo, matShellSolid), matShellSolid, matShellXray);
+      wallsMesh.position.z = 1.4;
+      grpBaseEnclosure.add(wallsMesh);
+
+      // Front flange face with circular opening (Ø 164 mm inner clear bore)
+      const frontFlangeShape = roundedRectShape(20.4, 20.4, 1.5);
+      const boreHole = new THREE.Path();
+      boreHole.absarc(0, 0, 8.1, 0, Math.PI * 2, true);
+      frontFlangeShape.holes.push(boreHole);
+      const flangeGeo = new THREE.ExtrudeGeometry(frontFlangeShape, {
+        depth: 0.9, bevelEnabled: true, bevelThickness: 0.16, bevelSize: 0.16, bevelSegments: 2
+      });
+      const flangeMesh = addShellMesh(new THREE.Mesh(flangeGeo, matShellSolid), matShellSolid, matShellXray);
+      flangeMesh.position.z = 9.8;
+      grpBaseEnclosure.add(flangeMesh);
+
+      // Flameproof threaded cylindrical neck (Ø 178 outer, Ø 162 inner, z = 10.4..12.0)
+      const neckShape = new THREE.Shape();
+      neckShape.absarc(0, 0, 8.9, 0, Math.PI * 2, false);
+      const neckHole = new THREE.Path();
+      neckHole.absarc(0, 0, 8.1, 0, Math.PI * 2, true);
+      neckShape.holes.push(neckHole);
+      const neckGeo = new THREE.ExtrudeGeometry(neckShape, { depth: 1.6, bevelEnabled: false, curveSegments: 40 });
+      const neckMesh = addShellMesh(new THREE.Mesh(neckGeo, matShellSolid), matShellSolid, matShellXray);
+      neckMesh.position.z = 10.4;
+      grpBaseEnclosure.add(neckMesh);
+
+      // 2× Diagonal Wall-Mounting Lugs (Sheet 2: Top-Right (+89, +114) & Bottom-Left (-89, -114), Ø 10 mm)
+      const lugPositions = [
+        [ 8.9,  11.4], // Top-Right
+        [-8.9, -11.4], // Bottom-Left
+      ];
+      lugPositions.forEach(([lx, ly]) => {
+        const ls = roundedRectShape(2.8, 3.2, 0.65);
+        const lh = new THREE.Path();
+        lh.absarc(0, ly > 0 ? 0.30 : -0.30, 0.50, 0, Math.PI * 2, true); // Ø 10.0 mm
+        ls.holes.push(lh);
+        const lugGeo = new THREE.ExtrudeGeometry(ls, {
+          depth: 1.1, bevelEnabled: true, bevelThickness: 0.10, bevelSize: 0.10, bevelSegments: 2
+        });
+        const lugMesh = addShellMesh(new THREE.Mesh(lugGeo, matShellSolid), matShellSolid, matShellXray);
+        lugMesh.position.set(lx, ly > 0 ? 11.1 : -11.1, 0.0);
+        grpBaseEnclosure.add(lugMesh);
+      });
+
+      // External Earthing Boss next to bottom-left lug (Sheets 2 & 8)
+      const earthBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.38, 16), matStainless);
+      earthBoss.rotation.x = Math.PI / 2;
+      earthBoss.position.set(-7.1, -11.0, 1.15);
+      grpBaseEnclosure.add(earthBoss);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5.2 POS 01 — GUBW1 THREADED CIRCULAR WINDOW COVER (z = 10.6..13.4 mm)
+    //     Unscrews smoothly along +Z with 360° rotation during Explode!
+    // -------------------------------------------------------------------------
+    {
+      // Outer threaded cover ring (Ø 192 mm outer, Ø 132 mm clear window opening)
+      const coverShape = new THREE.Shape();
+      coverShape.absarc(0, 0, 9.6, 0, Math.PI * 2, false);
+      const winHole = new THREE.Path();
+      winHole.absarc(0, 0, 6.6, 0, Math.PI * 2, true);
+      coverShape.holes.push(winHole);
+
+      const coverGeo = new THREE.ExtrudeGeometry(coverShape, {
+        depth: 2.4, bevelEnabled: true, bevelThickness: 0.22, bevelSize: 0.20, bevelSegments: 3, curveSegments: 44
+      });
+      const coverMesh = addShellMesh(new THREE.Mesh(coverGeo, matShellSolid), matShellSolid, matShellXray);
+      coverMesh.position.z = 10.75;
+      grpLidCover.add(coverMesh);
+
+      // Raised inner stepped ring collar around glass window (Sheet 2)
+      const stepShape = new THREE.Shape();
+      stepShape.absarc(0, 0, 7.8, 0, Math.PI * 2, false);
+      const stepHole = new THREE.Path();
+      stepHole.absarc(0, 0, 6.6, 0, Math.PI * 2, true);
+      stepShape.holes.push(stepHole);
+      const stepGeo = new THREE.ExtrudeGeometry(stepShape, { depth: 0.32, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 2, curveSegments: 40 });
+      const stepMesh = addShellMesh(new THREE.Mesh(stepGeo, matShellSolid), matShellSolid, matShellXray, false);
+      stepMesh.position.z = 13.05;
+      grpLidCover.add(stepMesh);
+
+      // 2× Spanner Grip Lugs on left & right of threaded cover (Sheet 2 & 8)
+      [-1, 1].forEach(dir => {
+        const lug = addShellMesh(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 2.0), matShellSolid), matShellSolid, matShellXray);
+        lug.position.set(dir * 9.5, 0, 11.9);
+        grpLidCover.add(lug);
+      });
+
+      // Tempered Explosion-Proof Glass Window (Ø 134 mm, thickness 12 mm, inner face at z = 10.70 -> 1 mm air gap to IQH3!)
+      const glassGeo = new THREE.CylinderGeometry(6.72, 6.72, 1.2, 40);
+      glassGeo.rotateX(Math.PI / 2);
+      const glassMesh = addShellMesh(new THREE.Mesh(glassGeo, matGlassSolid), matGlassSolid, matGlassXray, false);
+      glassMesh.position.z = 11.30; // z = 10.70..11.90
+      grpLidCover.add(glassMesh);
+
+      // Black silicone window gasket ring
+      const gasket = new THREE.Mesh(new THREE.TorusGeometry(6.66, 0.14, 12, 40), matBlackEPDM);
+      gasket.position.z = 11.95;
+      grpLidCover.add(gasket);
+    }
+    registerPart('01', grpBaseEnclosure);
+    registerPart('01', grpLidCover);
+
+    // -------------------------------------------------------------------------
+    // 5.3 POS 02, 03, 04 — GUB*1 REAR MOUNTING PLATE (145×150×2 mm, Sheet 4)
+    //     Mounted on 4× M5×10 hex spacers (Pos 03) + 4× M5×10 pan head screws (Pos 04)
+    //     Rear plate sits at z = 2.40..2.60 (10 mm off inner rear wall z = 1.40)
+    // -------------------------------------------------------------------------
+    {
+      // Pos 03 (4× M5×10 hex spacers) & Pos 04 (4× M5×10 pan head screws)
+      // Mounted at the 4 plate mounting holes (Sheet 3 & 4: ±60 mm X at y=0, ±60 mm Y at x=0 or corners)
+      const spacerCoords = [[-6.0, 0.0], [6.0, 0.0], [0.0, 6.0], [0.0, -6.0]];
+      const spacerGeo = new THREE.CylinderGeometry(0.44, 0.44, 1.0, 6); // 10 mm M5 hex spacer
+      spacerGeo.rotateX(Math.PI / 2);
+      const m5PanGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.32, 16);
+      m5PanGeo.rotateX(Math.PI / 2);
+
+      spacerCoords.forEach(([sx, sy]) => {
+        const sp = new THREE.Mesh(spacerGeo, matBrass);
+        sp.position.set(sx, sy, 1.90); // z = 1.40..2.40
+        grpRearPlate.add(sp);
+        registerPart('03', sp);
+
+        const scr = new THREE.Mesh(m5PanGeo, matStainless);
+        scr.position.set(sx, sy, 2.76);
+        grpRearPlate.add(scr);
+        registerPart('04', scr);
+      });
+
+      // Pos 02: 145 × 150 × 2 mm Galvanized Mounting Plate with chamfered corners (Sheet 4)
+      const pw = 14.5 / 2, ph = 15.0 / 2, ch = 1.4;
+      const ps = new THREE.Shape();
+      ps.moveTo(-pw + ch, -ph);
+      ps.lineTo( pw - ch, -ph);
+      ps.lineTo( pw, -ph + ch);
+      ps.lineTo( pw,  ph - ch);
+      ps.lineTo( pw - ch,  ph);
+      ps.lineTo(-pw + ch,  ph);
+      ps.lineTo(-pw,  ph - ch);
+      ps.lineTo(-pw, -ph + ch);
+      ps.closePath();
+
+      // 2× Ø 6.60 mm pass-through holes for M6×75 studs (93 mm spacing: ±4.65, y = 0)
+      [-4.65, 4.65].forEach(hx => {
+        const h = new THREE.Path();
+        h.absarc(hx, 0, 0.33, 0, Math.PI * 2, true);
+        ps.holes.push(h);
+      });
+      // 2× Ø 4.50 mm vertical DIN rail holes (Sheet 4: y = -0.5, y = -3.0)
+      [-0.5, -3.0].forEach(hy => {
+        const h = new THREE.Path();
+        h.absarc(0, hy, 0.225, 0, Math.PI * 2, true);
+        ps.holes.push(h);
+      });
+
+      const plateGeo = new THREE.ExtrudeGeometry(ps, { depth: 0.20, bevelEnabled: false }); // 2 mm thick
+      const plateMesh = new THREE.Mesh(plateGeo, matGalvSteel);
+      plateMesh.position.z = 2.40; // z = 2.40..2.60
+      plateMesh.castShadow = true;
+      plateMesh.receiveShadow = true;
+      grpRearPlate.add(plateMesh);
+      registerPart('02', plateMesh);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5.4 POS 12–17 — VERTICAL NS 15 DIN RAIL & WEIDMÜLLER AKZ 2,5 TERMINALS
+    //     Mounted VERTICALLY on front of Pos 02 plate (z = 2.60) per Sheets 5 & 7!
+    //     50 mm cut length centered around y = -1.75 (x = 0)
+    // -------------------------------------------------------------------------
+    const termEntryY = []; // Y coordinates of the 5 vertical terminals (-X1: 1, 2, 3, 4, SH)
+    {
+      const railCy = -1.75;
+      // Pos 12: 50 mm NS 15 DIN Rail oriented VERTICALLY along Y
+      const railGrp = new THREE.Group();
+      const railBack = new THREE.Mesh(new THREE.BoxGeometry(1.05, 5.0, 0.12), matDinRail);
+      railBack.position.set(0, railCy, 2.66);
+      const railLeftFlange = new THREE.Mesh(new THREE.BoxGeometry(0.25, 5.0, 0.55), matDinRail);
+      railLeftFlange.position.set(-0.65, railCy, 2.92);
+      const railRightFlange = new THREE.Mesh(new THREE.BoxGeometry(0.25, 5.0, 0.55), matDinRail);
+      railRightFlange.position.set(0.65, railCy, 2.92);
+      railGrp.add(railBack, railLeftFlange, railRightFlange);
+      grpTerminals.add(railGrp);
+      registerPart('12', railGrp);
+
+      // Pos 16 (2× M4×10 screws) & Pos 17 (2× M4 hex nuts behind plate) at y = -0.5, -3.0 (Sheet 4)
+      [-0.5, -3.0].forEach(sy => {
+        const scr = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14), matStainless);
+        scr.rotation.x = Math.PI / 2;
+        scr.position.set(0, sy, 2.84);
+        grpTerminals.add(scr);
+        registerPart('16', scr);
+
+        const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.30, 6), matStainless);
+        nut.rotation.x = Math.PI / 2;
+        nut.position.set(0, sy, 2.25);
+        grpTerminals.add(nut);
+        registerPart('17', nut);
+      });
+
+      // Pos 13: 5× Weidmüller AKZ 2,5 Terminals stacked VERTICALLY (1 top -> SH bottom, Sheet 7)
+      const pitch = 0.51;
+      const topY = railCy + pitch * 2.0; // [-X1:1 at top, -X1:SH at bottom]
+      for (let i = 0; i < 5; i++) {
+        const ty = topY - i * pitch;
+        termEntryY.push(ty);
+        const tGrp = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.47, 2.45), matAkzBeige);
+        body.position.set(0, ty, 4.32);
+        body.castShadow = true;
+        tGrp.add(body);
+
+        [-0.78, 0.78].forEach(dx => {
+          const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 12), matBrass);
+          screw.rotation.x = Math.PI / 2;
+          screw.position.set(dx, ty, 5.52);
+          tGrp.add(screw);
+        });
+        grpTerminals.add(tGrp);
+        registerPart('13', tGrp);
+      }
+
+      // Vertical terminal marker label (-X1: 1, 2, 3, 4, SH)
+      const markerMat = new THREE.MeshStandardMaterial({ map: termMarkerTex, roughness: 0.4 });
+      const markerStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 2.55), markerMat);
+      markerStrip.position.set(0, railCy, 5.57);
+      grpTerminals.add(markerStrip);
+      registerPart('13', markerStrip);
+
+      // Pos 14: 1× AP AKZ2.5 End Plate (bottom of terminal stack, Sheet 7)
+      const endPlate = new THREE.Mesh(new THREE.BoxGeometry(2.60, 0.16, 2.50), matAkzBeige);
+      endPlate.position.set(0, topY - 4.5 * pitch - 0.08, 4.32);
+      grpTerminals.add(endPlate);
+      registerPart('14', endPlate);
+
+      // Pos 15: 2× ZEW 15 End Brackets (top and bottom of vertical stack, Sheet 7)
+      const zewTopY = topY + 0.5 * pitch + 0.30;
+      const zewBotY = topY - 4.5 * pitch - 0.16 - 0.30;
+      [zewTopY, zewBotY].forEach(zy => {
+        const zew = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.54, 2.35), matZewGrey);
+        zew.position.set(0, zy, 4.25);
+        zew.castShadow = true;
+        grpTerminals.add(zew);
+        registerPart('15', zew);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 5.5 POS 10 & POS 11 — 2× M6×75 THREADED STUDS + 4× M6 HEX NUTS
+    //     93 mm pitch (±46.5 mm in X, y = 0, Sheet 3 & 4)
+    //     Holds Pos 07 RFID bracket at 38 mm standoff from Pos 02 plate (z = 6.40)
+    // -------------------------------------------------------------------------
+    const studX = [-4.65, 4.65];
+    const studGeo = new THREE.CylinderGeometry(0.30, 0.30, 7.5, 16); // M6 × 75 mm
+    studGeo.rotateX(Math.PI / 2);
+    const hexNutM6Geo = new THREE.CylinderGeometry(0.56, 0.56, 0.48, 6);
+    hexNutM6Geo.rotateX(Math.PI / 2);
+
+    studX.forEach(sx => {
+      const stud = new THREE.Mesh(studGeo, matStainless);
+      stud.position.set(sx, 0, 4.35); // z = 0.60..8.10 (8 mm into rear wall, clears bracket at 6.60)
+      stud.castShadow = true;
+      grpStuds.add(stud);
+      registerPart('10', stud);
+
+      // Rear spacing M6 nut (behind Pos 07 bracket at z = 6.16)
+      const nutRear = new THREE.Mesh(hexNutM6Geo, matStainless);
+      nutRear.position.set(sx, 0, 6.16);
+      grpStuds.add(nutRear);
+      registerPart('11', nutRear);
+
+      // Front locking M6 nut (in front of Pos 07 bracket at z = 6.84)
+      const nutFront = new THREE.Mesh(hexNutM6Geo, matStainless);
+      nutFront.position.set(sx, 0, 6.84);
+      grpRfidBracket.add(nutFront);
+      registerPart('11', nutFront);
+    });
+
+    // -------------------------------------------------------------------------
+    // 5.6 POS 07, 08, 09 — IQH3 MOUNTING BRACKET (105×80×2 mm) + 4× M5×16 SHCS & NUTS
+    //     Sits at z = 6.40..6.60 (38 mm standoff from Pos 02 front face z = 2.60)
+    // -------------------------------------------------------------------------
+    {
+      // Pos 07: 105 × 80 × 2 mm stainless bracket with side ears for the 93 mm studs
+      const bs = roundedRectShape(10.5, 8.0, 0.7);
+      studX.forEach(hx => {
+        const h = new THREE.Path();
+        h.absarc(hx, 0, 0.33, 0, Math.PI * 2, true);
+        bs.holes.push(h);
+      });
+      const bracketGeo = new THREE.ExtrudeGeometry(bs, { depth: 0.20, bevelEnabled: false });
+      const bracketMesh = new THREE.Mesh(bracketGeo, matGalvSteel);
+      bracketMesh.position.z = 6.40; // z = 6.40..6.60
+      bracketMesh.castShadow = true;
+      grpRfidBracket.add(bracketMesh);
+      registerPart('07', bracketMesh);
+
+      // Pos 08 (4× M5×16 SHCS) & Pos 09 (4× M5 hex nuts) on 65 × 65 mm IQH3 pattern (±3.25, ±3.25)
+      const m5Coords = [[-3.25, -3.25], [3.25, -3.25], [-3.25, 3.25], [3.25, 3.25]];
+      const shcsHeadGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.48, 16);
+      shcsHeadGeo.rotateX(Math.PI / 2);
+      const shcsShaftGeo = new THREE.CylinderGeometry(0.24, 0.24, 1.35, 12);
+      shcsShaftGeo.rotateX(Math.PI / 2);
+      const hexNutM5Geo = new THREE.CylinderGeometry(0.44, 0.44, 0.40, 6);
+      hexNutM5Geo.rotateX(Math.PI / 2);
+
+      m5Coords.forEach(([mx, my]) => {
+        // Screw head sits on front of IQH3 corner flange (z = 7.55)
+        const head = new THREE.Mesh(shcsHeadGeo, matStainless);
+        head.position.set(mx, my, 7.55);
+        const shaft = new THREE.Mesh(shcsShaftGeo, matStainless);
+        shaft.position.set(mx, my, 6.80);
+        grpRfidBracket.add(head, shaft);
+        registerPart('08', head);
+        registerPart('08', shaft);
+
+        // M5 hex nut on back of Pos 07 bracket (z = 6.20)
+        const nut = new THREE.Mesh(hexNutM5Geo, matStainless);
+        nut.position.set(mx, my, 6.20);
+        grpRfidBracket.add(nut);
+        registerPart('09', nut);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 5.7 POS 05 — IQH3-FP-V1 HF RFID READ/WRITE HEAD (80 × 80 × 40 mm)
+    //     Sits on Pos 07 bracket (z = 6.60..10.60), 1 mm air gap to glass (10.70)!
+    //     4 corner mounting flanges (7 mm thick, 65×65 mm centers), full teal body,
+    //     4 bright corner LED domes with additive glow halos, bottom M12 connector
+    // -------------------------------------------------------------------------
+    const ledMaterials = [];
+    {
+      // Rear 80 × 80 × 7 mm base plate with 4 corner mounting holes (65 × 65 mm, Ø 5.4)
+      const baseShape = roundedRectShape(8.0, 8.0, 0.9);
+      [[-3.25, -3.25], [3.25, -3.25], [-3.25, 3.25], [3.25, 3.25]].forEach(([hx, hy]) => {
+        const h = new THREE.Path();
+        h.absarc(hx, hy, 0.27, 0, Math.PI * 2, true);
+        baseShape.holes.push(h);
+      });
+      const iqhBaseGeo = new THREE.ExtrudeGeometry(baseShape, {
+        depth: 0.70, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 2
+      });
+      const iqhBase = new THREE.Mesh(iqhBaseGeo, matTealHousing);
+      iqhBase.position.z = 6.60; // z = 6.60..7.30 (7 mm flange per datasheet)
+      iqhBase.castShadow = true;
+      grpRfidReader.add(iqhBase);
+
+      // Raised octagonal/notched upper body (80 × 80 × 33 mm, z = 7.30..10.50) with corner cutouts exposing the 4 mounting ears!
+      const s = new THREE.Shape();
+      const b = 4.0, cut = 1.65; // cuts away the 4 mounting flange corners cleanly
+      s.moveTo(-b + cut, -b);
+      s.lineTo( b - cut, -b);
+      s.lineTo( b - cut, -b + cut);
+      s.lineTo( b, -b + cut);
+      s.lineTo( b,  b - cut);
+      s.lineTo( b - cut,  b - cut);
+      s.lineTo( b - cut,  b);
+      s.lineTo(-b + cut,  b);
+      s.lineTo(-b + cut,  b - cut);
+      s.lineTo(-b,  b - cut);
+      s.lineTo(-b, -b + cut);
+      s.lineTo(-b + cut, -b + cut);
+      s.closePath();
+
+      const iqhBodyGeo = new THREE.ExtrudeGeometry(s, {
+        depth: 3.18, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 3
+      });
+      const iqhBody = new THREE.Mesh(iqhBodyGeo, matTealHousing);
+      iqhBody.position.z = 7.30; // z = 7.30..10.62
+      iqhBody.castShadow = true;
+      iqhBody.receiveShadow = true;
+      grpRfidReader.add(iqhBody);
+
+      // Procedural Front Faceplate (matching IQH3-FP-V1_photo.png, z = 10.64 -> clean offset)
+      const faceMat = new THREE.MeshStandardMaterial({ map: rfidFrontTex, roughness: 0.36, metalness: 0.05 });
+      const faceMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), faceMat);
+      faceMesh.position.z = 10.64;
+      grpRfidReader.add(faceMesh);
+
+      // 4× Corner Translucent LED Domes (from IQH3-FP-V1_photo.png & dimensions.png!)
+      // Vivid ON vs dark smoked OFF + radial additive bloom halos
+      const ledGlowTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+        const g = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+        g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+        g.addColorStop(0.28, 'rgba(255,255,255,0.78)');
+        g.addColorStop(0.62, 'rgba(255,255,255,0.22)');
+        g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+      const ledOffColor = new THREE.Color(0x3a434e); // Dark smoked acrylic when OFF
+      const ledSpecs = [
+        { x: -2.45, y:  3.62, color: 0xff2626, glow: 0xff3b3b, role: 'fault'   }, // Top-Left: Red (Interference / Temp fault — OFF normally)
+        { x:  2.45, y:  3.62, color: 0x00ff5a, glow: 0x22ff66, role: 'ready'   }, // Top-Right: Green (Ready for operation — steady ON)
+        { x: -2.45, y: -3.62, color: 0xff9500, glow: 0xffaa00, role: 'success' }, // Bottom-Left: Orange (Write/read attempt succeeded)
+        { x:  2.45, y: -3.62, color: 0x0088ff, glow: 0x29b6ff, role: 'attempt' }, // Bottom-Right: Blue (Write/read attempt in progress)
+      ];
+      ledSpecs.forEach((ls, idx) => {
+        const onColor = new THREE.Color(ls.color);
+        const lMat = new THREE.MeshStandardMaterial({
+          color: ledOffColor.clone(),
+          emissive: onColor.clone(),
+          emissiveIntensity: 0.0,
+          roughness: 0.20,
+          metalness: 0.05,
+          toneMapped: false,
+        });
+        const dome = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.72, 0.65), lMat);
+        dome.position.set(ls.x, ls.y, 10.35);
+        grpRfidReader.add(dome);
+
+        const glowMat = new THREE.SpriteMaterial({
+          map: ledGlowTex,
+          color: ls.glow,
+          transparent: true,
+          opacity: 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        const halo = new THREE.Sprite(glowMat);
+        halo.position.set(ls.x, ls.y, 10.72);
+        halo.scale.set(2.0, 2.0, 1);
+        grpRfidReader.add(halo);
+
+        ledMaterials.push({ mat: lMat, glowMat, halo, offColor: ledOffColor, onColor, role: ls.role, idx });
+      });
+
+      // Bottom M12 Connector Boss (23.76 × 24.93 × 5 mm teal boss + 12 mm M12 male barrel)
+      const m12Boss = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.55, 2.49), matTealHousing);
+      m12Boss.position.set(0, -4.25, 7.85);
+      grpRfidReader.add(m12Boss);
+
+      const m12Barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.60, 1.20, 20), matNickelBrass);
+      m12Barrel.position.set(0, -5.10, 7.85);
+      grpRfidReader.add(m12Barrel);
+
+      const m12Core = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.24, 16), matBlackEPDM);
+      m12Core.position.set(0, -5.65, 7.85);
+      grpRfidReader.add(m12Core);
+
+      registerPart('05', grpRfidReader);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5.8 POS 06 — V1-W-2M-PUR-ABG ANGLED M12 CORDSET & COLOR-CODED PIGTAILS
+    //     Plugs into bottom of IQH3-FP-V1 -> routes right/rearward to vertical -X1
+    // -------------------------------------------------------------------------
+    {
+      const m12Nut = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.90, 18), matNickelBrass);
+      m12Nut.position.set(0, -5.75, 7.85);
+      grpCableHarness.add(m12Nut);
+
+      const m12Elbow = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.32, 1.30), matBlackEPDM);
+      m12Elbow.position.set(0.65, -6.55, 7.85);
+      grpCableHarness.add(m12Elbow);
+
+      const m12Strain = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.48, 1.15, 14), matBlackEPDM);
+      m12Strain.rotation.z = Math.PI / 2;
+      m12Strain.position.set(2.25, -6.55, 7.85);
+      grpCableHarness.add(m12Strain);
+
+      // Shielded grey PUR cable routed cleanly back along right side to vertical -X1 terminals
+      const purCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(2.80, -6.55, 7.85),
+        new THREE.Vector3(4.35, -6.25, 6.20),
+        new THREE.Vector3(4.05, -4.60, 4.60),
+        new THREE.Vector3(2.80, -2.80, 4.35),
+      ]);
+      const purMesh = new THREE.Mesh(new THREE.TubeGeometry(purCurve, 32, 0.24, 12, false), matPurGrey);
+      purMesh.castShadow = true;
+      grpCableHarness.add(purMesh);
+
+      const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.26, 0.42, 12), matBlackEPDM);
+      boot.rotation.z = Math.PI / 2;
+      boot.position.set(2.65, -2.75, 4.35);
+      grpCableHarness.add(boot);
+
+      // 5 Color-Coded Wire Pigtails into right side of vertical AKZ 2,5 terminals (BN->1 .. SH->SH)
+      const wireColors = [0x7a421d, 0xf8fafc, 0x2563eb, 0x1e293b, 0xcbd5e1];
+      wireColors.forEach((hex, i) => {
+        const ty = termEntryY[i];
+        const wCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(2.50, -2.75, 4.35),
+          new THREE.Vector3(1.95, ty, 4.45),
+          new THREE.Vector3(1.26, ty, 4.32),
+        ]);
+        const wMat = new THREE.MeshStandardMaterial({
+          color: hex,
+          roughness: i === 4 ? 0.3 : 0.65,
+          metalness: i === 4 ? 0.85 : 0.05,
+        });
+        const wire = new THREE.Mesh(new THREE.TubeGeometry(wCurve, 16, 0.09, 8, false), wMat);
+        grpCableHarness.add(wire);
+      });
+
+      registerPart('06', grpCableHarness);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5.9 POS 18 & POS 19 — M20 NICKEL-PLATED BRASS CABLE GLAND + SEALING WASHER
+    //     Bottom face (y = -10.2), centered at x = 0, z = 4.1 (41 mm from back, Sheet 3)
+    //     Extends down to y = -15.1 (278 mm total assembly height per Sheet 2)
+    // -------------------------------------------------------------------------
+    {
+      const gz = 4.1; // 41 mm from rear mounting face (Sheet 3)
+      // Pos 19: M20 Sealing Washer
+      const sealWasher = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 0.22, 24), matBlackEPDM);
+      sealWasher.position.set(0, -10.31, gz);
+      grpCableGland.add(sealWasher);
+      registerPart('19', sealWasher);
+
+      // Pos 18: CG.BN.M20XS.BN.S.16 Nickel-Plated Brass Gland
+      const glandGrp = new THREE.Group();
+      const lockNut = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.45, 6), matNickelBrass);
+      lockNut.position.set(0, -8.55, gz);
+      const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 2.2, 20), matNickelBrass);
+      shank.position.set(0, -9.4, gz);
+      const hexBody = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.38, 1.15, 6), matNickelBrass);
+      hexBody.position.set(0, -11.0, gz);
+      hexBody.castShadow = true;
+      const midBarrel = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 1.10, 20), matNickelBrass);
+      midBarrel.position.set(0, -12.1, gz);
+      const compNut = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.36, 1.45, 6), matNickelBrass);
+      compNut.position.set(0, -13.35, gz);
+      compNut.castShadow = true;
+      const dome = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.88, 0.65, 20), matNickelBrass);
+      dome.position.set(0, -14.40, gz);
+      const grommet = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.40, 20), matBlackEPDM);
+      grommet.position.set(0, -14.85, gz);
+
+      glandGrp.add(lockNut, shank, hexBody, midBarrel, compNut, dome, grommet);
+      grpCableGland.add(glandGrp);
+      registerPart('18', glandGrp);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5.10 POS 20 — 80×50 mm CERTIFICATION LABEL (Doc 360-7278, Sheet 8)
+    //      Mounted on LEFT exterior side wall (x = -10.45, normal -X)
+    // -------------------------------------------------------------------------
+    {
+      const labelMat = new THREE.MeshStandardMaterial({
+        map: certLabelTex,
+        roughness: 0.35,
+        metalness: 0.12,
+      });
+      const labelMesh = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 5.0), labelMat); // exact 80 × 50 mm
+      labelMesh.rotation.y = -Math.PI / 2;
+      labelMesh.position.set(-10.44, -4.4, 5.5); // +0.04 outside bevel wall, matches Sheet 8
+      grpCertLabel.add(labelMesh);
+      registerPart('20', labelMesh);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5.11 ENCLOSURE WIREFRAME BOUNDS BOX (Toggleable in Inside Only Mode)
+    // -------------------------------------------------------------------------
+    const boundsBoxGeo = new THREE.BoxGeometry(20.4, 25.4, 13.4); // 204 × 254 × 134 mm
+    const boundsBox = new THREE.LineSegments(
+      new THREE.EdgesGeometry(boundsBoxGeo),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
+    );
+    boundsBox.position.set(0, 0, 6.7);
+    boundsBox.visible = false;
+    assemblyRoot.add(boundsBox);
+
+    // =========================================================================
+    // 6. 3D DIMENSIONS OVERLAY (Projected HTML Callouts + 3D Leader Lines)
+    // =========================================================================
+    const dimOverlay = document.getElementById('dim-overlay');
+    const dimLinesGroup = new THREE.Group();
+    dimLinesGroup.visible = false;
+    assemblyRoot.add(dimLinesGroup);
+
+    const DIM_SPECS = [
+      { label: '204 mm W',        a: [-10.2,  13.8, 10.6], b: [ 10.2,  13.8, 10.6] },
+      { label: '254 mm H (Lugs)', a: [ 12.6, -12.7,  0.6], b: [ 12.6,  12.7,  0.6] },
+      { label: '278 mm Total H',  a: [-13.2, -15.1,  4.1], b: [-13.2,  12.7,  4.1] },
+      { label: '134 mm D',        a: [ 12.2, -11.4,  0.0], b: [ 12.2, -11.4, 13.4] },
+      { label: '178×228 Lugs',    a: [ -8.9, -11.4,  0.6], b: [  8.9,  11.4,  0.6] },
+      { label: '80×80 mm IQH3',   a: [ -4.0,   5.2, 10.6], b: [  4.0,   5.2, 10.6] },
+      { label: '38 mm Standoff',  a: [  5.4,   0.0,  2.6], b: [  5.4,   0.0,  6.4] },
+      { label: '93 mm Studs',     a: [ -4.65,  2.2,  4.5], b: [  4.65,  2.2,  4.5] },
+    ];
+    const dimLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
+    const dimItems = DIM_SPECS.map(d => {
+      const va = new THREE.Vector3(...d.a);
+      const vb = new THREE.Vector3(...d.b);
+      const mid = va.clone().add(vb).multiplyScalar(0.5);
+      const geo = new THREE.BufferGeometry().setFromPoints([va, vb]);
+      const line = new THREE.Line(geo, dimLineMat);
+      dimLinesGroup.add(line);
+
+      const el = document.createElement('div');
+      el.className = 'dim-tag';
+      el.textContent = d.label;
+      el.style.display = 'none';
+      dimOverlay.appendChild(el);
+      return { mid, el };
+    });
+
+    let showDims = false;
+    function updateDimensionLabels() {
+      if (!showDims) return;
+      const w = window.innerWidth, h = window.innerHeight;
+      const tmp = new THREE.Vector3();
+      dimItems.forEach(item => {
+        tmp.copy(item.mid);
+        assemblyRoot.localToWorld(tmp);
+        tmp.project(camera);
+        if (tmp.z > 1) {
+          item.el.style.display = 'none';
+        } else {
+          item.el.style.display = 'block';
+          item.el.style.left = `${(tmp.x * 0.5 + 0.5) * w}px`;
+          item.el.style.top = `${(-tmp.y * 0.5 + 0.5) * h}px`;
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. STATE MANAGEMENT: VIEW MODES, EXPLODE, CAMERA PRESETS, SELECTION
+    // =========================================================================
+    let viewMode = 'solid';
+    let showBounds = true;
+    let ledsActive = true;
+    let isDarkTheme = true;
+    let targetExplode = 0;
+    let currentExplode = 0;
+    let selectedPos = null;
+    let pulseTimer = 0;
+    let pulseMeshes = [];
+
+    let toastTimeout = null;
+    const toastEl = document.getElementById('mode-toast');
+    const toastText = document.getElementById('toast-text');
+    const toastDot = document.getElementById('toast-dot');
+    function showToast(msg, colorClass = 'bg-sky-400') {
+      toastText.textContent = msg;
+      toastDot.className = `w-2 h-2 rounded-full ${colorClass}`;
+      toastEl.classList.add('visible');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toastEl.classList.remove('visible'), 1700);
+    }
+
+    function setViewMode(mode, notify = true) {
+      viewMode = mode;
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      document.getElementById('xray-controls').classList.toggle('hidden', mode !== 'xray');
+      document.getElementById('xray-controls').classList.toggle('flex', mode === 'xray');
+      document.getElementById('inside-controls').classList.toggle('hidden', mode !== 'inside');
+      document.getElementById('inside-controls').classList.toggle('flex', mode === 'inside');
+
+      if (mode === 'solid') {
+        grpBaseEnclosure.visible = true;
+        grpLidCover.visible = true;
+        grpCertLabel.visible = true;
+        shellMeshes.forEach(m => { m.material = m.userData.solidMat; });
+        shellEdges.forEach(e => { e.visible = false; });
+        boundsBox.visible = false;
+        rimLight.intensity = 1.05;
+        rearDetailLight.intensity = 0.55;
+        if (notify) showToast('View Mode: Solid Enclosure', 'bg-emerald-400');
+      } else if (mode === 'xray') {
+        grpBaseEnclosure.visible = true;
+        grpLidCover.visible = true;
+        grpCertLabel.visible = true;
+        shellMeshes.forEach(m => { m.material = m.userData.xrayMat; });
+        shellEdges.forEach(e => { e.visible = true; });
+        boundsBox.visible = false;
+        rimLight.intensity = 1.35;
+        rearDetailLight.intensity = 0.85;
+        if (notify) showToast('View Mode: X-Ray Technical Ghost', 'bg-sky-400');
+      } else if (mode === 'inside') {
+        grpBaseEnclosure.visible = false;
+        grpLidCover.visible = false;
+        grpCertLabel.visible = false;
+        boundsBox.visible = showBounds;
+        rimLight.intensity = 1.85;
+        rearDetailLight.intensity = 1.45;
+        if (notify) showToast('View Mode: Inside Only (Housing Hidden)', 'bg-amber-400');
+      }
+    }
+
+    // Right-click canvas to cycle Solid -> X-Ray -> Inside Only
+    const modeOrder = ['solid', 'xray', 'inside'];
+    let rmbDownPos = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (e.button === 2) rmbDownPos = { x: e.clientX, y: e.clientY };
+    });
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (e.button === 2) {
+        const dist = Math.hypot(e.clientX - rmbDownPos.x, e.clientY - rmbDownPos.y);
+        if (dist < 6) {
+          const next = modeOrder[(modeOrder.indexOf(viewMode) + 1) % modeOrder.length];
+          setViewMode(next, true);
+        }
+      }
+    });
+
+    // Exploded Assembly Interpolation (with 360° unscrewing rotation on GUBW1 cover!)
+    function applyExplode(t) {
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      grpLidCover.position.z = e * 15.5;
+      grpLidCover.rotation.z = -e * Math.PI * 2;
+      grpRfidReader.position.z = e * 9.5;
+      grpRfidBracket.position.z = e * 5.8;
+      grpStuds.position.z = e * 2.8;
+      grpCableHarness.position.z = e * 4.5;
+      grpCableHarness.position.y = -e * 1.2;
+      grpTerminals.position.z = e * 2.2;
+      grpRearPlate.position.z = e * 1.0;
+      grpCableGland.position.y = -e * 5.2;
+      grpCertLabel.position.x = -e * 3.0;
+    }
+
+    // Smooth Camera Presets
+    const CAM_PRESETS = {
+      iso:       { pos: [27, 18, 35],    target: [0, -0.6, 0],    autoXray: false },
+      front:     { pos: [0, -0.8, 50],   target: [0, -0.8, 0],    autoXray: false },
+      side:      { pos: [-38, 2, 4],     target: [0, -1.0, 0],    autoXray: true  },
+      rear:      { pos: [-22, 12, -32],  target: [0, -1.0, -1],   autoXray: true  },
+      terminals: { pos: [17, -3.5, 11],  target: [0.6, -2.0, -2.4], autoXray: true  },
+      top:       { pos: [0, 42, 5],      target: [0, 0, 0],       autoXray: false },
+    };
+    let camAnim = null;
+    function focusCamera(presetKey) {
+      const p = CAM_PRESETS[presetKey];
+      if (!p) return;
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === presetKey));
+      if (p.autoXray && viewMode === 'solid') {
+        setViewMode('xray', true);
+      }
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: new THREE.Vector3(...p.pos),
+        startTarget: controls.target.clone(),
+        endTarget: new THREE.Vector3(...p.target),
+        t: 0,
+      };
+    }
+
+    // =========================================================================
+    // 8. BOM LIST, HOVER TOOLTIPS & CLICK-TO-HIGHLIGHT
+    // =========================================================================
+    const bomContainer = document.getElementById('panel-bom');
+    BOM.forEach(item => {
+      const row = document.createElement('button');
+      row.className = 'bom-row w-full text-left px-3.5 py-2.5 border-l-2 border-transparent flex items-start gap-2.5';
+      row.dataset.pos = item.pos;
+      row.innerHTML = `
+        <span class="font-mono text-[11px] font-bold text-sky-400 w-6 shrink-0 pt-0.5">${item.pos}</span>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] font-semibold truncate">${item.type}</span>
+            <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-500/20 shrink-0">&times;${item.qty}</span>
+          </div>
+          <div class="text-[11px] opacity-75 truncate mt-0.5">${item.desc}</div>
+          <div class="font-mono text-[10px] opacity-50 mt-0.5">PN ${item.pn}</div>
+        </div>
+      `;
+      row.addEventListener('click', () => selectPart(item.pos));
+      bomContainer.appendChild(row);
+    });
+
+    function clearHighlight() {
+      pulseMeshes.forEach(m => {
+        if (m.material && m.material.emissive && m.userData._origEmissive !== undefined) {
+          m.material.emissive.setHex(m.userData._origEmissive);
+          m.material.emissiveIntensity = m.userData._origEmissiveInt;
+        }
+      });
+      pulseMeshes = [];
+      pulseTimer = 0;
+    }
+
+    function selectPart(pos) {
+      clearHighlight();
+      selectedPos = pos;
+      const item = BOM_MAP[pos];
+      if (!item) return;
+
+      if (item.internal && viewMode === 'solid') {
+        setViewMode('xray', true);
+      }
+
+      document.querySelectorAll('.bom-row').forEach(r => {
+        const active = r.dataset.pos === pos;
+        r.classList.toggle('selected', active);
+        if (active) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+      document.getElementById('sel-pos').textContent = `Pos ${item.pos}`;
+      document.getElementById('sel-qty').textContent = `Qty ${item.qty}`;
+      document.getElementById('sel-pn').textContent = `PN ${item.pn}`;
+      document.getElementById('sel-type').textContent = item.type;
+      document.getElementById('sel-desc').textContent = item.desc;
+      document.getElementById('sel-mfg').textContent = item.mfg;
+      document.getElementById('selected-detail').classList.remove('hidden');
+
+      const entry = partRegistry[pos];
+      if (entry) {
+        entry.meshes.forEach(m => {
+          if (m.material && m.material.emissive && !m.userData.solidMat) {
+            if (!m.userData._clonedForPulse) {
+              m.material = m.material.clone();
+              m.userData._clonedForPulse = true;
+            }
+            m.userData._origEmissive = m.material.emissive.getHex();
+            m.userData._origEmissiveInt = m.material.emissiveIntensity;
+            pulseMeshes.push(m);
+          }
+        });
+        pulseTimer = 1.6;
+      }
+    }
+
+    document.getElementById('btn-clear-sel').addEventListener('click', () => {
+      clearHighlight();
+      selectedPos = null;
+      document.querySelectorAll('.bom-row').forEach(r => r.classList.remove('selected'));
+      document.getElementById('selected-detail').classList.add('hidden');
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const tooltip = document.getElementById('hover-tooltip');
+    let lmbDownPos = { x: 0, y: 0 };
+
+    function pickPart(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const visibleTargets = raycastTargets.filter(m => {
+        let p = m;
+        while (p) { if (!p.visible) return false; p = p.parent; }
+        return true;
+      });
+      const hits = raycaster.intersectObjects(visibleTargets, false);
+      if (!hits.length) return null;
+
+      if (viewMode === 'xray' || viewMode === 'inside') {
+        const internalHit = hits.find(h => {
+          const b = BOM_MAP[h.object.userData.pos];
+          return b && b.internal;
+        });
+        if (internalHit) return internalHit.object.userData.pos;
+      }
+      return hits[0].object.userData.pos || null;
+    }
+
+    renderer.domElement.addEventListener('pointermove', e => {
+      const pos = pickPart(e.clientX, e.clientY);
+      if (pos && BOM_MAP[pos]) {
+        const b = BOM_MAP[pos];
+        document.getElementById('tt-pos').textContent = `Pos ${b.pos}`;
+        document.getElementById('tt-pn').textContent = `PN ${b.pn}`;
+        document.getElementById('tt-name').textContent = b.desc;
+        tooltip.style.left = `${Math.min(e.clientX, window.innerWidth - 280)}px`;
+        tooltip.style.top = `${Math.min(e.clientY, window.innerHeight - 80)}px`;
+        tooltip.classList.add('visible');
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        tooltip.classList.remove('visible');
+        renderer.domElement.style.cursor = 'grab';
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (e.button === 0) lmbDownPos = { x: e.clientX, y: e.clientY };
+    });
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (e.button === 0) {
+        const dist = Math.hypot(e.clientX - lmbDownPos.x, e.clientY - lmbDownPos.y);
+        if (dist < 5) {
+          const pos = pickPart(e.clientX, e.clientY);
+          if (pos) selectPart(pos);
+        }
+      }
+    });
+
+    // =========================================================================
+    // 9. UI EVENT BINDINGS
+    // =========================================================================
+    document.querySelectorAll('.mode-btn').forEach(b => {
+      b.addEventListener('click', () => setViewMode(b.dataset.mode, true));
+    });
+
+    const sliderOpacity = document.getElementById('slider-opacity');
+    const valOpacity = document.getElementById('val-opacity');
+    sliderOpacity.addEventListener('input', () => {
+      const v = Number(sliderOpacity.value);
+      valOpacity.textContent = `${v}%`;
+      matShellXray.opacity = v / 100;
+    });
+
+    const btnBounds = document.getElementById('btn-bounds');
+    btnBounds.addEventListener('click', () => {
+      showBounds = !showBounds;
+      btnBounds.classList.toggle('active', showBounds);
+      if (viewMode === 'inside') boundsBox.visible = showBounds;
+    });
+
+    const btnExplode = document.getElementById('btn-explode');
+    const sliderExplode = document.getElementById('slider-explode');
+    const valExplode = document.getElementById('val-explode');
+    btnExplode.addEventListener('click', () => {
+      targetExplode = targetExplode > 0.5 ? 0 : 1;
+      sliderExplode.value = Math.round(targetExplode * 100);
+      valExplode.textContent = `${sliderExplode.value}%`;
+      btnExplode.classList.toggle('active', targetExplode > 0.5);
+    });
+    sliderExplode.addEventListener('input', () => {
+      targetExplode = Number(sliderExplode.value) / 100;
+      valExplode.textContent = `${sliderExplode.value}%`;
+      btnExplode.classList.toggle('active', targetExplode > 0.05);
+    });
+
+    document.querySelectorAll('.cam-btn').forEach(b => {
+      b.addEventListener('click', () => focusCamera(b.dataset.cam));
+    });
+    document.getElementById('btn-focus-wiring').addEventListener('click', () => focusCamera('terminals'));
+
+    const btnDims = document.getElementById('btn-dims');
+    btnDims.addEventListener('click', () => {
+      showDims = !showDims;
+      btnDims.classList.toggle('active', showDims);
+      dimLinesGroup.visible = showDims;
+      if (!showDims) dimItems.forEach(i => { i.el.style.display = 'none'; });
+    });
+
+    const btnLeds = document.getElementById('btn-leds');
+    btnLeds.addEventListener('click', () => {
+      ledsActive = !ledsActive;
+      btnLeds.classList.toggle('active', ledsActive);
+    });
+
+    const drawer = document.getElementById('bom-drawer');
+    const btnDrawer = document.getElementById('btn-drawer-toggle');
+    btnDrawer.addEventListener('click', () => {
+      const collapsed = drawer.classList.toggle('collapsed');
+      btnDrawer.classList.toggle('active', !collapsed);
+    });
+
+    const tabs = [
+      { btn: 'tab-bom',    panel: 'panel-bom' },
+      { btn: 'tab-wiring', panel: 'panel-wiring' },
+      { btn: 'tab-specs',  panel: 'panel-specs' },
+    ];
+    tabs.forEach(t => {
+      document.getElementById(t.btn).addEventListener('click', () => {
+        tabs.forEach(x => {
+          const isAct = x.btn === t.btn;
+          const bEl = document.getElementById(x.btn);
+          bEl.classList.toggle('border-sky-400', isAct);
+          bEl.classList.toggle('text-sky-400', isAct);
+          bEl.classList.toggle('border-transparent', !isAct);
+          bEl.classList.toggle('opacity-70', !isAct);
+          document.getElementById(x.panel).classList.toggle('hidden', !isAct);
+        });
+      });
+    });
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      isDarkTheme = !isDarkTheme;
+      document.body.classList.toggle('light-theme', !isDarkTheme);
+      document.getElementById('theme-label').textContent = isDarkTheme ? 'Dark' : 'Light';
+      document.getElementById('icon-moon').classList.toggle('hidden', !isDarkTheme);
+      document.getElementById('icon-sun').classList.toggle('hidden', isDarkTheme);
+      scene.background.setHex(isDarkTheme ? 0x0b1120 : 0xeef2f7);
+      matEdgeCyan.color.setHex(isDarkTheme ? 0x38bdf8 : 0x0284c7);
+      boundsBox.material.color.setHex(isDarkTheme ? 0x38bdf8 : 0x0284c7);
+      dimLineMat.color.setHex(isDarkTheme ? 0x38bdf8 : 0x0284c7);
+      gridHelper.material.opacity = isDarkTheme ? 0.42 : 0.24;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 10. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      if (Math.abs(currentExplode - targetExplode) > 0.0005) {
+        currentExplode += (targetExplode - currentExplode) * Math.min(1, dt * 7.5);
+        applyExplode(currentExplode);
+      }
+
+      if (camAnim) {
+        camAnim.t = Math.min(1, camAnim.t + dt * 2.4);
+        const k = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, k);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, k);
+        if (camAnim.t >= 1) camAnim = null;
+      }
+
+      // Animated IQH3-FP-V1 4-Corner LEDs (per IQH3 Series LED timing)
+      // Green (Top-Right): Always ON
+      // Blue (Bottom-Right): Low-frequency RF induction ON (0.0s–4.5s of 7.5s cycle)
+      // Orange (Bottom-Left): Turns ON only after Blue is ON (1.9s–4.5s, tag enters field), turns OFF immediately with Blue
+      // Red (Top-Left): OFF (normal operation)
+      const cycleSec = elapsed % 7.5;
+      const blueOn = cycleSec < 4.5;
+      const orangeOn = blueOn && cycleSec >= 1.9;
+      ledMaterials.forEach(({ mat, glowMat, halo, offColor, onColor, role }) => {
+        let level = 0.0;
+        if (ledsActive) {
+          if (role === 'ready') {
+            level = 1.0; // Green: always ON
+          } else if (role === 'attempt') {
+            level = blueOn ? 1.0 : 0.0; // Blue: low-frequency induction active
+          } else if (role === 'success') {
+            level = orangeOn ? 1.0 : 0.0; // Orange: ON only after Blue is ON, OFF when Blue is OFF
+          } else {
+            level = 0.0; // Red: OFF
+          }
+        }
+        mat.color.lerpColors(offColor, onColor, level);
+        mat.emissiveIntensity = level * 1.45;
+        glowMat.opacity = level * 0.90;
+        const s = 1.5 + level * 1.1;
+        halo.scale.set(s, s, 1);
+      });
+
+      if (pulseTimer > 0) {
+        pulseTimer = Math.max(0, pulseTimer - dt);
+        const pulse = Math.sin(pulseTimer * Math.PI * 3.5) * 0.5 + 0.5;
+        pulseMeshes.forEach(m => {
+          if (m.material && m.material.emissive) {
+            if (pulseTimer > 0.02) {
+              m.material.emissive.setHex(0x38bdf8);
+              m.material.emissiveIntensity = 0.35 + pulse * 0.9;
+            } else {
+              m.material.emissive.setHex(m.userData._origEmissive);
+              m.material.emissiveIntensity = m.userData._origEmissiveInt;
+            }
+          }
+        });
+      }
+
+      controls.update();
+      updateDimensionLabels();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
